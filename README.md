@@ -40,7 +40,7 @@ Implemented and tested in this build:
 | Ops | extrude region, inset, bevel every edge, solidify, mirror, radial/linear array, crease, smooth, delete |
 | Modifiers | mirror, array, solidify, bevel (chamfer), subsurf (Catmull-Clark, creases), crease, smooth |
 | Selection | by tag, material, normal, box, plane, boundary, index, random, grow, connected, not/and/or |
-| Materials | Principled-style base/metallic/roughness/coat/emission, colour management |
+| Materials | Principled-style base/metallic/roughness/coat/emission, **procedural world-space textures** (checker, stripes, gradient, noise, fbm), **toon shading** with steps/highlight/rim |
 | Render | `fast`: z-buffer, 2x SSAA, shadow map, GGX sun + point lights, IBL ambient and metal reflections, analytic ground, ACES tonemap, PNG |
 | Scene | nodes, transforms (TRS), cameras (perspective/ortho, look-at), sun/point/area lights, environment softboxes |
 | I/O | OBJ + MTL export/import, binary+ASCII STL export/import, GLB export |
@@ -85,6 +85,16 @@ lm watch examples/wheel/scene.json --render --size 480
 ```
 
 ![car wheel](examples/wheel.png)
+
+A second demo exercises the modelling and material breadth — a bevel+subsurf
+cube with a checker-metal texture, a striped torus, a noise sphere and toon
+materials:
+
+```sh
+lm render examples/showcase/scene.json -o examples/showcase.png -s 900
+```
+
+![showcase](examples/showcase.png)
 
 ## Scene format, in one screen
 

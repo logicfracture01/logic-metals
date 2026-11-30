@@ -74,6 +74,83 @@ export function makeEnv(env) {
   };
 }
 
+// ---------- procedural textures ----------
+//
+// Textures are evaluated in world space. They return a 0..1 mask that mixes
+// the material's base colour toward `texture.color`, so a checkerboard still
+// keeps the material's metalness/roughness. No images, no UVs: this is what a
+// JSON scene can express without an unwrap step.
+
+const axisIndex = (axis) => (axis === "x" ? 0 : axis === "z" ? 2 : 1);
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+function hash3(i, j, k) {
+  let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967295;
+}
+
+function noise3(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+  const fx = x - i, fy = y - j, fz = z - k;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const sz = fz * fz * (3 - 2 * fz);
+  const c000 = hash3(i, j, k), c100 = hash3(i + 1, j, k);
+  const c010 = hash3(i, j + 1, k), c110 = hash3(i + 1, j + 1, k);
+  const c001 = hash3(i, j, k + 1), c101 = hash3(i + 1, j, k + 1);
+  const c011 = hash3(i, j + 1, k + 1), c111 = hash3(i + 1, j + 1, k + 1);
+  const x00 = c000 + (c100 - c000) * sx;
+  const x10 = c010 + (c110 - c010) * sx;
+  const x01 = c001 + (c101 - c001) * sx;
+  const x11 = c011 + (c111 - c011) * sx;
+  const y0 = x00 + (x10 - x00) * sy;
+  const y1 = x01 + (x11 - x01) * sy;
+  return y0 + (y1 - y0) * sz;
+}
+
+export function makeTexture(t) {
+  if (!t || !t.type || t.type === "none") return null;
+  const size = Math.max(1e-4, t.scale ?? 10);
+  switch (t.type) {
+    case "checker":
+      return (x, y, z) => (Math.floor(x / size) + Math.floor(y / size) + Math.floor(z / size)) & 1;
+    case "stripes": {
+      const ai = axisIndex(t.axis);
+      return (x, y, z) => {
+        const c = ai === 0 ? x : ai === 2 ? z : y;
+        return Math.floor(c / size) & 1;
+      };
+    }
+    case "gradient": {
+      const ai = axisIndex(t.axis);
+      const lo = t.offset?.[ai] ?? 0;
+      return (x, y, z) => {
+        const c = ai === 0 ? x : ai === 2 ? z : y;
+        return clamp01((c - lo) / size);
+      };
+    }
+    case "noise":
+      return (x, y, z) => noise3(x / size, y / size, z / size);
+    case "fbm": {
+      const octaves = Math.max(1, Math.min(5, t.octaves ?? 3));
+      return (x, y, z) => {
+        let sum = 0, amp = 1, norm = 0, f = 1;
+        for (let o = 0; o < octaves; o++) {
+          sum += noise3((x / size) * f, (y / size) * f, (z / size) * f) * amp;
+          norm += amp;
+          amp *= 0.5;
+          f *= 2;
+        }
+        return sum / norm;
+      };
+    }
+    default:
+      return null;
+  }
+}
+
 // ---------- materials and lights ----------
 
 export function prepareMaterial(m) {
@@ -94,6 +171,11 @@ export function prepareMaterial(m) {
     emg: (m.emission?.[1] ?? 0) * (m.emissionStrength ?? 0),
     emb: (m.emission?.[2] ?? 0) * (m.emissionStrength ?? 0),
     coat: m.coat ?? 0,
+    toon: m.toon ?? false,
+    steps: Math.max(1, Math.min(12, m.toonSteps ?? 3)),
+    tex: m.texture ? makeTexture(m.texture) : null,
+    texColor: m.texture?.color ?? [0, 0, 0],
+    texAmount: m.texture?.amount ?? 1,
   };
 }
 
@@ -134,6 +216,7 @@ export function prepare(job) {
           roughness: job.ground.roughness ?? 0.8,
           emission: [0, 0, 0],
           emissionStrength: 0,
+          texture: job.ground.texture,
         })
       : null,
   };
@@ -204,14 +287,69 @@ export function shadeScalar(prep, mat, px, py, pz, nx, ny, nz, vx, vy, vz, out) 
   const rough = mat.roughness;
   const metal = mat.metallic;
 
+  // Texture: mix the base colour toward the texture colour, then rebuild the
+  // terms derived from it for this pixel. Materials without a texture use the
+  // precomputed constants.
+  let dr = mat.dr, dg = mat.dg, db = mat.db;
+  let f0r = mat.f0r, f0g = mat.f0g, f0b = mat.f0b;
+  let omf0r = mat.omf0r, omf0g = mat.omf0g, omf0b = mat.omf0b;
+  if (mat.tex) {
+    const t = mat.tex(px, py, pz) * mat.texAmount;
+    if (t > 0) {
+      const br = mat.base[0] + (mat.texColor[0] - mat.base[0]) * t;
+      const bg = mat.base[1] + (mat.texColor[1] - mat.base[1]) * t;
+      const bb = mat.base[2] + (mat.texColor[2] - mat.base[2]) * t;
+      dr = br * (1 - metal); dg = bg * (1 - metal); db = bb * (1 - metal);
+      f0r = 0.04 + (br - 0.04) * metal;
+      f0g = 0.04 + (bg - 0.04) * metal;
+      f0b = 0.04 + (bb - 0.04) * metal;
+      omf0r = 1 - f0r; omf0g = 1 - f0g; omf0b = 1 - f0b;
+    }
+  }
+
+  // Toon materials: quantised light, hard highlight, rim. Cheap on purpose.
+  if (mat.toon) {
+    const steps = mat.steps;
+    let tr = dr * 0.32, tg = dg * 0.32, tb = db * 0.32;
+    const sunsT = prep.suns;
+    for (let i = 0; i < sunsT.length; i++) {
+      const sl = sunsT[i];
+      const NdotL = NX * sl.lx + NY * sl.ly + NZ * sl.lz;
+      if (NdotL <= 0) continue;
+      let vis = 1;
+      if (sl.shadow) {
+        vis = shadowFactor(prep, px, py, pz, NX, NY, NZ);
+        if (vis <= 0) continue;
+      }
+      const q = (Math.ceil(NdotL * steps) / steps) * vis;
+      tr += dr * sl.cr * q;
+      tg += dg * sl.cg * q;
+      tb += db * sl.cb * q;
+      const hl = Math.sqrt((sl.lx + vx) ** 2 + (sl.ly + vy) ** 2 + (sl.lz + vz) ** 2) || 1;
+      const NdotH = (NX * (sl.lx + vx) + NY * (sl.ly + vy) + NZ * (sl.lz + vz)) / hl;
+      if (NdotH > 0.965) {
+        const k = 0.85 * vis;
+        tr += sl.cr * k; tg += sl.cg * k; tb += sl.cb * k;
+      }
+    }
+    const rim = (1 - NdotV) * (1 - NdotV) * (1 - NdotV);
+    tr += (dr * 0.6 + 0.1) * rim * 0.5;
+    tg += (dg * 0.6 + 0.1) * rim * 0.5;
+    tb += (db * 0.6 + 0.1) * rim * 0.5;
+    out[0] = tr + mat.emr;
+    out[1] = tg + mat.emg;
+    out[2] = tb + mat.emb;
+    return;
+  }
+
   let r = 0, g = 0, b = 0;
 
   // Image-based ambient: diffuse hemisphere + a touch of env specular.
   const e = ENV;
   prep.env(NX, NY, NZ, e);
-  r += mat.dr * e[0] * 0.85 + mat.f0r * 0.06 * e[0];
-  g += mat.dg * e[1] * 0.85 + mat.f0g * 0.06 * e[1];
-  b += mat.db * e[2] * 0.85 + mat.f0b * 0.06 * e[2];
+  r += dr * e[0] * 0.85 + f0r * 0.06 * e[0];
+  g += dg * e[1] * 0.85 + f0g * 0.06 * e[1];
+  b += db * e[2] * 0.85 + f0b * 0.06 * e[2];
 
   const a = rough * rough;
   const a2 = a * a;
@@ -244,9 +382,9 @@ export function shadeScalar(prep, mat, px, py, pz, nx, ny, nz, vx, vy, vz, out) 
     const k = NdotL * vis;
     const sk = (k * a2 * gvInv) / den;
     const Fc = pow5(1 - (VdotH > 1 ? 1 : VdotH));
-    r += (mat.dr * k + sk * (mat.f0r + mat.omf0r * Fc)) * s.cr;
-    g += (mat.dg * k + sk * (mat.f0g + mat.omf0g * Fc)) * s.cg;
-    b += (mat.db * k + sk * (mat.f0b + mat.omf0b * Fc)) * s.cb;
+    r += (dr * k + sk * (f0r + omf0r * Fc)) * s.cr;
+    g += (dg * k + sk * (f0g + omf0g * Fc)) * s.cg;
+    b += (db * k + sk * (f0b + omf0b * Fc)) * s.cb;
   }
 
   // Point lights.
@@ -271,9 +409,9 @@ export function shadeScalar(prep, mat, px, py, pz, nx, ny, nz, vx, vy, vz, out) 
     const k = NdotL * atten;
     const sk = (k * a2 * gvInv) / den;
     const Fc = pow5(1 - (VdotH > 1 ? 1 : VdotH));
-    r += (mat.dr * k + sk * (mat.f0r + mat.omf0r * Fc)) * p.cr;
-    g += (mat.dg * k + sk * (mat.f0g + mat.omf0g * Fc)) * p.cg;
-    b += (mat.db * k + sk * (mat.f0b + mat.omf0b * Fc)) * p.cb;
+    r += (dr * k + sk * (f0r + omf0r * Fc)) * p.cr;
+    g += (dg * k + sk * (f0g + omf0g * Fc)) * p.cg;
+    b += (db * k + sk * (f0b + omf0b * Fc)) * p.cb;
   }
 
   // Environment reflection: what sells metal.
@@ -316,11 +454,27 @@ export function shadeGround(prep, mat, px, py, pz, nx, ny, nz, vx, vy, vz, out) 
   const rough = mat.roughness;
   let r = 0, g = 0, b = 0;
 
+  let dr = mat.dr, dg = mat.dg, db = mat.db;
+  let f0r = mat.f0r, f0g = mat.f0g, f0b = mat.f0b;
+  if (mat.tex) {
+    const t = mat.tex(px, py, pz) * mat.texAmount;
+    if (t > 0) {
+      const metal = mat.metallic;
+      const br = mat.base[0] + (mat.texColor[0] - mat.base[0]) * t;
+      const bg = mat.base[1] + (mat.texColor[1] - mat.base[1]) * t;
+      const bb = mat.base[2] + (mat.texColor[2] - mat.base[2]) * t;
+      dr = br * (1 - metal); dg = bg * (1 - metal); db = bb * (1 - metal);
+      f0r = 0.04 + (br - 0.04) * metal;
+      f0g = 0.04 + (bg - 0.04) * metal;
+      f0b = 0.04 + (bb - 0.04) * metal;
+    }
+  }
+
   const e = ENV;
   prep.env(nx, ny, nz, e);
-  r += mat.dr * e[0] * 0.85;
-  g += mat.dg * e[1] * 0.85;
-  b += mat.db * e[2] * 0.85;
+  r += dr * e[0] * 0.85;
+  g += dg * e[1] * 0.85;
+  b += db * e[2] * 0.85;
 
   const a = rough * rough, a2 = a * a;
   const kk = ((rough + 1) * (rough + 1)) / 8;
@@ -341,9 +495,9 @@ export function shadeGround(prep, mat, px, py, pz, nx, ny, nz, vx, vy, vz, out) 
     const den = (Math.PI * dd * dd + 1e-7) * (NdotL * (1 - kk) + kk);
     const k = NdotL * vis;
     const sk = (k * a2 * gvInv) / den;
-    r += (mat.dr * k + sk * mat.f0r) * s.cr;
-    g += (mat.dg * k + sk * mat.f0g) * s.cg;
-    b += (mat.db * k + sk * mat.f0b) * s.cb;
+    r += (dr * k + sk * f0r) * s.cr;
+    g += (dg * k + sk * f0g) * s.cg;
+    b += (db * k + sk * f0b) * s.cb;
   }
 
   const points = prep.points;
@@ -356,9 +510,9 @@ export function shadeGround(prep, mat, px, py, pz, nx, ny, nz, vx, vy, vz, out) 
     if (NdotL <= 0) continue;
     const atten = (d2 > 0.05 ? 1 / d2 : 20) * 0.25;
     const k = NdotL * atten;
-    r += mat.dr * p.cr * k;
-    g += mat.dg * p.cg * k;
-    b += mat.db * p.cb * k;
+    r += dr * p.cr * k;
+    g += dg * p.cg * k;
+    b += db * p.cb * k;
   }
 
   const fres = 0.04 + 0.96 * pow5(1 - NdotV);

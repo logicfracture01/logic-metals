@@ -1,0 +1,302 @@
+{
+  "version": "logic-metals/scene/1",
+  "name": "showcase",
+  "materials": [
+    {
+      "id": "checkermetal",
+      "base": "#cfd4da",
+      "metallic": 1,
+      "roughness": 0.18,
+      "texture": {
+        "type": "checker",
+        "scale": 9,
+        "color": "#2f6fa8"
+      }
+    },
+    {
+      "id": "stripe",
+      "base": "#f2c14e",
+      "metallic": 0.2,
+      "roughness": 0.4,
+      "texture": {
+        "type": "stripes",
+        "scale": 5,
+        "axis": "y",
+        "color": "#1b2a4a"
+      }
+    },
+    {
+      "id": "noise",
+      "base": "#e26d5c",
+      "metallic": 0.0,
+      "roughness": 0.65,
+      "texture": {
+        "type": "fbm",
+        "scale": 14,
+        "color": "#3b1f2b",
+        "octaves": 3
+      }
+    },
+    {
+      "id": "toon",
+      "type": "toon",
+      "base": "#e8b4b8",
+      "roughness": 0.6,
+      "steps": 3
+    },
+    {
+      "id": "toonhair",
+      "type": "toon",
+      "base": "#3b5b8c",
+      "roughness": 0.5,
+      "steps": 4
+    },
+    {
+      "id": "rim",
+      "base": "#d9dde2",
+      "metallic": 1,
+      "roughness": 0.12
+    }
+  ],
+  "nodes": [
+    {
+      "id": "floor",
+      "type": "mesh",
+      "visible": false,
+      "base": {
+        "type": "plane",
+        "size": [
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "cube",
+      "type": "mesh",
+      "material": "checkermetal",
+      "base": {
+        "type": "box",
+        "size": [
+          26,
+          26,
+          26
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "bevel",
+          "width": 3
+        },
+        {
+          "type": "subsurf",
+          "levels": 1
+        }
+      ],
+      "transform": {
+        "location": [
+          -27.2,
+          13,
+          0.0
+        ],
+        "rotation": [
+          0,
+          28,
+          0
+        ]
+      }
+    },
+    {
+      "id": "torus",
+      "type": "mesh",
+      "material": "stripe",
+      "base": {
+        "type": "torus",
+        "major": 14,
+        "minor": 5.5,
+        "segments": 48,
+        "sides": 16,
+        "axis": "z"
+      },
+      "transform": {
+        "location": [
+          1.6,
+          24,
+          14.4
+        ],
+        "rotation": [
+          62,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "blob",
+      "type": "mesh",
+      "material": "noise",
+      "base": {
+        "type": "sphere",
+        "radius": 13,
+        "segments": 32,
+        "rings": 20
+      },
+      "modifiers": [
+        {
+          "type": "subsurf",
+          "levels": 1
+        }
+      ],
+      "transform": {
+        "location": [
+          28.8,
+          14,
+          -9.6
+        ],
+        "scale": [
+          1,
+          0.92,
+          0.85
+        ]
+      }
+    },
+    {
+      "id": "bust",
+      "type": "mesh",
+      "material": "toon",
+      "base": {
+        "type": "sphere",
+        "radius": 11,
+        "segments": 32,
+        "rings": 20
+      },
+      "modifiers": [
+        {
+          "type": "subsurf",
+          "levels": 2
+        }
+      ],
+      "transform": {
+        "location": [
+          0,
+          14,
+          -26
+        ],
+        "scale": [
+          0.9,
+          1.1,
+          0.85
+        ]
+      }
+    },
+    {
+      "id": "hair",
+      "type": "mesh",
+      "material": "toonhair",
+      "base": {
+        "type": "sphere",
+        "radius": 12.5,
+        "segments": 28,
+        "rings": 18
+      },
+      "modifiers": [
+        {
+          "type": "subsurf",
+          "levels": 2
+        }
+      ],
+      "transform": {
+        "location": [
+          0,
+          18.5,
+          -28.5
+        ],
+        "scale": [
+          1.02,
+          0.98,
+          0.95
+        ]
+      }
+    },
+    {
+      "id": "cam",
+      "type": "camera",
+      "lens": 38,
+      "at": [
+        5,
+        31,
+        96
+      ],
+      "look": [
+        0,
+        14,
+        -4
+      ]
+    },
+    {
+      "id": "key",
+      "type": "light",
+      "kind": "sun",
+      "direction": [
+        -0.45,
+        -1,
+        -0.35
+      ],
+      "intensity": 3.2,
+      "color": "#fff4e6"
+    },
+    {
+      "id": "fill",
+      "type": "light",
+      "kind": "sun",
+      "direction": [
+        0.7,
+        -0.3,
+        0.5
+      ],
+      "intensity": 0.5,
+      "color": "#cfdcff",
+      "castShadow": false
+    }
+  ],
+  "render": {
+    "engine": "fast",
+    "size": [
+      900,
+      900
+    ],
+    "samples": 2,
+    "exposure": 1.05,
+    "env": {
+      "top": "#eef3fa",
+      "horizon": "#9aa3b0",
+      "bottom": "#22242a",
+      "strength": 1.1,
+      "softboxes": [
+        {
+          "dir": [
+            0.3,
+            0.9,
+            0.4
+          ],
+          "size": 0.22,
+          "intensity": 4.5
+        },
+        {
+          "dir": [
+            -0.6,
+            0.5,
+            -0.3
+          ],
+          "size": 0.3,
+          "intensity": 2.2
+        }
+      ]
+    },
+    "ground": {
+      "color": "#282b31",
+      "roughness": 0.55,
+      "metallic": 0.15
+    }
+  }
+}

@@ -136,7 +136,31 @@ A selector is JSON. Ops and `lm select` resolve it to a set of faces.
 | `coat` | 0 | extra sharp reflection layer |
 | `emission`, `emissionStrength` | off | added to the shaded result |
 | `alpha`, `ior`, `transmission` | — | stored for v0.2; transmission is not rendered yet |
-| `type` | `principled` | `toon` is accepted and stored (rendered in v0.3) |
+| `type` | `principled` | `toon` quantises the sun into `steps` bands and adds a hard highlight plus a rim |
+| `steps` | 3 | toon bands (1–12) |
+| `texture` | off | procedural, world-space; see below |
+
+### Procedural textures
+
+A texture is evaluated in world space, so it needs no UV unwrap — the right
+trade for an agent writing JSON. It mixes the material's `base` toward
+`texture.color` by a 0–1 mask, and the metalness/roughness terms are rebuilt from
+the mixed colour. The `fast` renderer and the ground plane support all of them.
+
+```json
+{ "id": "checkermetal", "base": "#cfd4da", "metallic": 1, "roughness": 0.18,
+  "texture": { "type": "checker", "scale": 9, "color": "#2f6fa8" } }
+```
+
+| `texture.type` | Mask |
+| --- | --- |
+| `checker` | 3D checkerboard, `scale` is the cell size in mm |
+| `stripes` | alternating bands along `axis` (`x`, `y`, `z`) |
+| `gradient` | 0 at `offset[axis]`, 1 at `offset[axis] + scale` |
+| `noise` | value noise, `scale` is the lattice cell |
+| `fbm` | 3–5 octaves of value noise (`octaves`) |
+
+`amount` (0–1) fades the texture back toward the base colour.
 
 Faces can override the object material with `fm`, but the scene format does not
 expose that yet; use separate objects.

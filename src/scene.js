@@ -62,6 +62,15 @@ export function materialFrom(m) {
     transmission: m.transmission ?? 0,
     toon: m.type === "toon",
     outline: m.outline ?? null,
+    toonSteps: m.steps ?? m.toonSteps ?? 3,
+    texture: m.texture ? {
+      type: m.texture.type ?? "checker",
+      scale: m.texture.scale ?? 10,
+      color: m.texture.color ? hexLinear(m.texture.color) : [1, 1, 1],
+      axis: m.texture.axis ?? "y",
+      offset: m.texture.offset ?? [0, 0, 0],
+      amount: m.texture.amount ?? 1,
+    } : null,
   };
 }
 
@@ -268,6 +277,7 @@ export function resolveRender(r = {}) {
           color: hexLinear(r.ground?.color ?? "#232529"),
           roughness: r.ground?.roughness ?? 0.85,
           metallic: r.ground?.metallic ?? 0,
+          texture: r.ground?.texture ?? null,
         },
     fog: r.fog ?? 0,
   };

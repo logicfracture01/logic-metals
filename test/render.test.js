@@ -73,3 +73,55 @@ test("supersampling changes edge pixels but not the size", async () => {
   for (let i = 0; i < a.rgba.length; i += 4) if (a.rgba[i] !== b.rgba[i]) different++;
   assert.ok(different > 0, "SSAA should change something");
 });
+
+function flatScene(material, extra = {}, shape = { type: "box", size: [60, 6, 60] }) {
+  return buildScene({
+    version: "logic-metals/scene/1",
+    name: "texture-smoke",
+    materials: [material],
+    nodes: [
+      {
+        id: "slab", type: "mesh", material: material.id,
+        base: shape,
+        transform: { location: [0, shape.type === "sphere" ? 8 : -3, 0] },
+      },
+      { id: "cam", type: "camera", at: [0, shape.type === "sphere" ? 12 : 30, 60], look: [0, shape.type === "sphere" ? 8 : 0, 0], lens: 40 },
+      { id: "key", type: "light", kind: "sun", direction: [-0.4, -1, -0.3], intensity: 2.5 },
+    ],
+    render: { engine: "fast", size: [96, 96], samples: 1, exposure: 1, ground: false, ...extra },
+  });
+}
+
+test("a procedural texture breaks a flat surface into a pattern", async () => {
+  const plain = await renderScene(flatScene({ id: "m", base: "#c8ccd2", roughness: 0.6 }), { width: 96, height: 96 });
+  const checked = await renderScene(flatScene({
+    id: "m", base: "#c8ccd2", roughness: 0.6,
+    texture: { type: "checker", scale: 8, color: "#203040" },
+  }), { width: 96, height: 96 });
+  const unique = (r) => {
+    const s = new Set();
+    for (let i = 0; i < r.rgba.length; i += 4) s.add(r.rgba[i] << 16 | r.rgba[i + 1] << 8 | r.rgba[i + 2]);
+    return s.size;
+  };
+  assert.ok(unique(checked) > unique(plain) * 1.3, `texture should add colours (${unique(plain)} -> ${unique(checked)})`);
+});
+
+test("a toon material quantises light into flat bands", async () => {
+  const ball = { type: "sphere", radius: 14, segments: 32, rings: 20 };
+  const smooth = await renderScene(flatScene({ id: "m", base: "#d8a0a8", roughness: 0.5 }, {}, ball), { width: 96, height: 96 });
+  const toon = await renderScene(flatScene({ id: "m", type: "toon", base: "#d8a0a8", steps: 2 }, {}, ball), { width: 96, height: 96 });
+  const unique = (r) => {
+    const s = new Set();
+    for (let i = 0; i < r.rgba.length; i += 4) s.add(r.rgba[i] << 16 | r.rgba[i + 1] << 8 | r.rgba[i + 2]);
+    return s.size;
+  };
+  assert.ok(unique(toon) < unique(smooth), `toon should band (${unique(smooth)} -> ${unique(toon)})`);
+});
+
+test("the showcase scene builds and renders", async () => {
+  const json = JSON.parse(fs.readFileSync(new URL("../examples/showcase/scene.json", import.meta.url)));
+  const scene = buildScene(json);
+  const { width } = await renderScene(scene, { width: 120, height: 120, samples: 1 });
+  assert.equal(scene.objects.length, 5);
+  assert.equal(width, 120);
+});
