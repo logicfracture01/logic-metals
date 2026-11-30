@@ -1,8 +1,10 @@
 # Logic Metals — design plan v1 (general 3D, for approval)
 
 > **Status 2026-11-30:** v0.1 (the kernel + fast renderer + wheel demo) is built
-> and tested — see README.md for the exact subset that shipped. This document
-> remains the roadmap for v0.2 onward.
+> and tested — see README.md for the exact subset that shipped. A second pass
+> that night made the renderer ~3x faster (folded GGX, softbox lookup table,
+> allocation-free pixel path), added the `bevel` modifier and `lm watch`, and
+> made worker-thread rendering opt-in. This document remains the roadmap.
 
 **A 3D creation suite for machines that think.** Blender's capability menu, as a
 CLI: a scene is JSON + script, geometry is quad/n-gon meshes with a modifier

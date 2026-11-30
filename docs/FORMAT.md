@@ -81,11 +81,12 @@ The stack is evaluated top to bottom, then the object transform is applied.
 | `mirror` | `axis` | Mirrors across the plane through the origin and welds the seam |
 | `array` | `count`, `offset: [x,y,z]` **or** `count`, `angle`, `axis` | Linear or radial (around the axis through the origin) |
 | `solidify` | `thickness` | Gives an open surface thickness; closed shells are untouched |
+| `bevel` | `width` | Chamfers every edge of a closed shell (one segment). Follow with `subsurf` for a rounded edge. Skipped with a warning on open meshes. |
 | `subsurf` | `levels` (0–5) | Catmull-Clark, edge creases respected |
 | `crease` | `select`, `value` (0–1) | Sets creases on selected faces' edges |
 | `smooth` | `select`, `iterations`, `strength` | Laplacian smoothing of selected vertices |
 | `triangulate` | — | No-op; export and rendering triangulate anyway |
-| `bevel` | — | Not implemented in v0.1 (reported as skipped) |
+
 
 Crease matters: `subsurf` alone shrinks a cube (side 2 → volume ≈ 3.33 after one
 level). Add `crease: 1` on the edges you want to stay sharp, or a bevel once it
@@ -194,7 +195,8 @@ is printed.
 - `fog` fades surfaces toward the environment with distance.
 - `engine: "path"` is reserved for v0.2; it currently falls back to `fast`.
 
-Overrides on the CLI: `-s/--size`, `--samples`, `--exposure`, `--camera`, `-o/--out`.
+Overrides on the CLI: `-s/--size`, `--samples`, `--exposure`, `--camera`, `-o/--out`,
+`--threads N` (band rendering on worker threads; 1 is the default).
 
 ---
 

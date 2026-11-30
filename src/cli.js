@@ -10,6 +10,7 @@ import { encodePNG } from "./png.js";
 import { exportGLB, exportOBJ, exportSTL, meshToOBJ } from "./exporters.js";
 import { describeSelection, selectFaces } from "./select.js";
 import {
+  bevelMesh,
   deleteFaces,
   extrudeFaces,
   insetFaces,
@@ -58,6 +59,8 @@ export async function main(argv) {
       const { scene, file } = load(o, rest);
       return cmdTurntable(scene, file, o);
     }
+    case "watch":
+      return cmdWatch(o, rest);
     case "export": {
       const { scene, file } = load(o, rest);
       return cmdExport(scene, file, o);
@@ -220,7 +223,7 @@ function cmdSelect(scene, o) {
 
 function cmdOp(o, rest) {
   const [opName, sceneFile] = o._;
-  if (!opName || !sceneFile) throw new Error("usage: lm op <extrude|inset|solidify|mirror|crease|smooth|delete> scene.json --node id ...");
+  if (!opName || !sceneFile) throw new Error("usage: lm op <extrude|inset|bevel|solidify|mirror|crease|smooth|delete> scene.json --node id ...");
   const { scene, file, json, baseDir } = load({}, [sceneFile]);
   const nodeId = o.node;
   if (!nodeId) throw new Error("--node <id> is required");
@@ -244,6 +247,12 @@ function cmdOp(o, rest) {
       const r = insetFaces(mesh, set, Number(o.amount ?? 0.5));
       mesh = r.mesh;
       produced = `${set.size} faces inset`;
+      break;
+    }
+    case "bevel": {
+      const width = Number(o.width ?? o.amount ?? 0.5);
+      mesh = bevelMesh(mesh, width);
+      produced = `beveled every edge by ${width}mm`;
       break;
     }
     case "solidify":
@@ -303,7 +312,7 @@ function cmdOp(o, rest) {
   }
 }
 
-function cmdRender(scene, file, o) {
+async function cmdRender(scene, file, o) {
   const sizeFlag = o.size ?? o.width;
   let width = o.width ? Number(o.width) : null;
   let height = o.height ? Number(o.height) : null;
@@ -321,18 +330,24 @@ function cmdRender(scene, file, o) {
   if (o.camera && !camera) throw new Error(`no camera "${o.camera}" (have: ${scene.cameras.map((c) => c.id).join(", ")})`);
   const out = o.out ?? file.replace(/\.json$/i, ".png");
   const exposure = o.exposure ? Number(o.exposure) : undefined;
-  const stats = renderToFile(scene, out, { width, height, samples, camera, exposure });
+  const stats = await renderToFile(scene, out, { width, height, samples, camera, exposure, threads: o.threads === "auto" ? "auto" : o.threads ? Number(o.threads) : undefined });
   if (o.json) {
     console.log(JSON.stringify({ ...stats, file: out, warnings: scene.warnings }, null, 2));
   } else {
+    const p = stats.phases;
     console.log(`\n  rendered ${width}x${height} (${samples}x SS) · ${stats.triangles.toLocaleString()} tris · ${secs(stats.ms)}`);
-    console.log(`  ${path.resolve(out)}\n`);
+    console.log(`  ${path.resolve(out)}`);
+    if (!o.quiet) {
+      console.log(`  geometry ${p.geometry}ms · shadow ${p.shadow}ms · raster ${p.raster}ms · resolve ${p.resolve}ms · ${stats.threads} thread${stats.threads === 1 ? "" : "s"}\n`);
+    } else {
+      console.log("");
+    }
   }
   printWarnings(scene.warnings);
   return stats;
 }
 
-function cmdTurntable(scene, file, o) {
+async function cmdTurntable(scene, file, o) {
   const frames = Number(o.frames ?? 48);
   const width = Number(o.size ?? 640);
   const height = Number(o.height ?? width);
@@ -346,7 +361,7 @@ function cmdTurntable(scene, file, o) {
   for (let i = 0; i < frames; i++) {
     const rot = mat4RotateY((i / frames) * Math.PI * 2);
     const pos = v3.add(target, mat4TransformPoint(rot, offset));
-    renderToFile(scene, path.join(dir, `f${String(i).padStart(4, "0")}.png`), {
+    await renderToFile(scene, path.join(dir, `f${String(i).padStart(4, "0")}.png`), {
       width, height, samples,
       camera: { ...camera, position: pos },
     });
@@ -360,6 +375,98 @@ function cmdTurntable(scene, file, o) {
   if (ff.status !== 0) throw new Error(`ffmpeg failed: ${ff.stderr?.split("\n").slice(-3).join(" ")}`);
   console.log(`  ${path.resolve(out)}`);
   fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// Rebuild (and optionally re-render) whenever the scene or one of its assets
+// changes. Polling rather than inotify: it also works for files that are
+// replaced by an editor's atomic save, which is the common case on Android.
+function cmdWatch(o, rest) {
+  const file = o._[0] ?? rest.find((x) => x && !x.startsWith("-"));
+  if (!file) throw new Error("usage: lm watch scene.json [--render] [--size 640] [--samples 1]");
+  const abs = path.resolve(file);
+  if (!fs.existsSync(abs)) throw new Error(`no file "${file}"`);
+  const doRender = !!(o.render || o.r);
+  const size = Number(o.size ?? 640);
+  const samples = Number(o.samples ?? 1);
+  const out = o.out ?? path.join(path.dirname(abs), path.basename(abs).replace(/\.json$/i, "") + ".preview.png");
+  const watched = new Set();
+
+  for (const f of [abs]) if (!watched.has(f)) { watched.add(f); fs.watchFile(f, { interval: 250 }, schedule); }
+
+  function schedule() {
+    clearTimeout(schedule.timer);
+    schedule.timer = setTimeout(build, 120);
+  }
+
+  function watchFiles(files) {
+    for (const f of [abs, ...files]) {
+      if (watched.has(f)) continue;
+      watched.add(f);
+      if (!fs.existsSync(f)) continue;
+      fs.watchFile(f, { interval: 250 }, schedule);
+    }
+  }
+
+  let running = false;
+  let queued = false;
+
+  async function build() {
+    if (running) { queued = true; return; }
+    running = true;
+    const started = Date.now();
+    try {
+      const warnings = [];
+      const { json, baseDir } = readScene(abs);
+      const scene = buildScene(json, { baseDir, warnings });
+      const assets = [];
+      for (const n of json.nodes ?? []) {
+        if (n.base?.type === "file" && n.base.src) assets.push(path.resolve(baseDir, n.base.src));
+      }
+      watchFiles(assets);
+      const issues = [];
+      for (const ob of scene.objects) {
+        const v = ob.mesh.validate();
+        if (v.nonManifoldEdges) issues.push(`${ob.id}: ${v.nonManifoldEdges} non-manifold edges`);
+        else if (!v.watertight) issues.push(`${ob.id}: ${v.openEdges} open edges`);
+      }
+      let render = null;
+      if (doRender) {
+        const stats = await renderToFile(scene, out, { width: size, height: size, samples });
+        render = { file: out, ms: stats.ms, triangles: stats.triangles };
+      }
+      const ms = Date.now() - started;
+      if (o.json) {
+        console.log(JSON.stringify({ file: abs, objects: scene.stats.objects, triangles: scene.stats.triangles, issues, warnings, render, ms }));
+      } else {
+        const time = new Date().toLocaleTimeString();
+        console.log(`\n[${time}] ${scene.stats.objects} objects · ${scene.stats.triangles.toLocaleString()} tris · ${issues.length ? `${issues.length} issue(s)` : "clean"} · ${ms} ms`);
+        for (const issue of issues) console.log(`  ! ${issue}`);
+        printWarnings(warnings);
+        if (render) console.log(`  ${path.resolve(render.file)}`);
+      }
+    } catch (err) {
+      if (o.json) console.log(JSON.stringify({ file: abs, error: err.message }));
+      else console.log(`\n[${new Date().toLocaleTimeString()}] error: ${err.message}`);
+    } finally {
+      running = false;
+      if (queued) {
+        queued = false;
+        setTimeout(build, 60);
+      }
+    }
+  }
+
+  const stop = () => {
+    for (const f of watched) fs.unwatchFile(f);
+    clearTimeout(schedule.timer);
+    process.exit(0);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+
+  console.log(`  watching ${path.relative(process.cwd(), abs)}${doRender ? ` -> ${path.relative(process.cwd(), out)}` : ""} (ctrl-c to stop)`);
+  build();
+  return new Promise(() => {});
 }
 
 function cmdExport(scene, file, o) {
@@ -471,7 +578,7 @@ function schema() {
 
   modifiers    mirror axis · array count/offset or count/angle/axis
                solidify thickness · subsurf levels · crease select/value
-               smooth iterations/strength
+               bevel width · smooth iterations/strength
 
   selectors    "all" · {tag} · {material} · {normal, tolerance|angle}
                {box:{min,max}} · {plane:{point,normal,tolerance}}
@@ -499,6 +606,7 @@ function help() {
     lm op <op> <scene.json> --node id [--where ...] [--out file.obj|--save]
     lm render <scene.json> [-o out.png] [-s 900] [--samples 2] [--camera id]
     lm turntable <scene.json> [--frames 48] [--out spin.mp4]
+    lm watch <scene.json> [--render] [--size 640] [--samples 1]
     lm export <scene.json> --format obj|stl|glb [-o file]
     lm run <script.js>              build a scene from JS
     lm doctor                       check the machine

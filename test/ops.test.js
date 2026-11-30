@@ -4,6 +4,7 @@ import { box, cylinder, plane } from "../src/primitives.js";
 import { selectFaces } from "../src/select.js";
 import {
   arrayRadial,
+  bevelMesh,
   extrudeFaces,
   insetFaces,
   mirrorMesh,
@@ -101,8 +102,46 @@ test("modifier stack runs in order and warns for unknown entries", () => {
   const m = applyModifiers(b, [
     { type: "mirror", axis: "x" },
     { type: "subsurf", levels: 1 },
-    { type: "bevel" },
+    { type: "wave" },
   ], { warn: (x) => warnings.push(x) });
   assert.equal(m.validate().watertight, true);
   assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /wave/);
+});
+
+test("bevel chamfers every edge of a closed box", () => {
+  const b = box({ size: [2, 2, 2] });
+  const beveled = bevelMesh(b, 0.2);
+  const v = beveled.validate();
+  assert.equal(v.watertight, true);
+  assert.equal(beveled.f.length, 26, "6 inset faces + 12 edge quads + 8 corner caps");
+  assert.ok(beveled.volume() < 8 && beveled.volume() > 7.4, `volume ${beveled.volume()}`);
+  assert.ok(beveled.f.some((f) => beveled.ft[beveled.f.indexOf(f)] === "bevel"));
+});
+
+test("bevel keeps curved shells closed", () => {
+  const c = cylinder({ radius: 4, depth: 10, segments: 12 });
+  const beveled = bevelMesh(c, 0.3);
+  assert.equal(beveled.validate().watertight, true);
+  assert.ok(beveled.volume() < c.volume() && beveled.volume() > c.volume() * 0.95);
+});
+
+test("bevel modifier rounds a box once subsurf follows it", () => {
+  const warnings = [];
+  const m = applyModifiers(box({ size: [10, 10, 10] }), [
+    { type: "bevel", width: 1 },
+    { type: "subsurf", levels: 2 },
+  ], { warn: (x) => warnings.push(x) });
+  assert.equal(warnings.length, 0);
+  assert.equal(m.validate().watertight, true);
+  assert.ok(m.volume() > 700, `volume ${m.volume()}`);
+});
+
+test("bevel modifier refuses an open surface instead of tearing it", () => {
+  const warnings = [];
+  const p = plane({ size: [4, 4], segments: [2, 2] });
+  const m = applyModifiers(p, [{ type: "bevel", width: 0.5 }], { warn: (x) => warnings.push(x) });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /closed shell/);
+  assert.equal(m.f.length, p.f.length);
 });

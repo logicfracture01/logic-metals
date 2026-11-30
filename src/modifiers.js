@@ -4,6 +4,7 @@
 import {
   arrayLinear,
   arrayRadial,
+  bevelMesh,
   mirrorMesh,
   setCrease,
   solidify,
@@ -47,9 +48,18 @@ export function applyModifiers(mesh, modifiers = [], ctx = {}) {
         for (let i = 0; i < iterations; i++) m = smoothVertices(m, faces, mod.strength ?? 0.5);
         break;
       }
-      case "bevel":
-        ctx.warn?.(`modifier "bevel" is not implemented yet (v0.2); skipped`);
+      case "bevel": {
+        const width = mod.width ?? mod.amount ?? 0.1;
+        if (!(width > 0)) break;
+        let open = 0;
+        for (const [, e] of m.edges()) if (e.faces.length !== 2) open++;
+        if (open) {
+          ctx.warn?.(`modifier "bevel" needs a closed shell (${open} open or non-manifold edges); skipped`);
+          break;
+        }
+        m = bevelMesh(m, width);
         break;
+      }
       case "triangulate":
         break; // exports and the renderer triangulate anyway
       default:

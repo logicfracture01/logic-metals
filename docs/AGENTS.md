@@ -6,6 +6,7 @@ most bad output.
 ## The loop
 
 ```sh
+lm watch scene.json --render --size 480   # rebuild + preview on every save
 lm build scene.json                 # does it evaluate? is it watertight?
 lm select scene.json --node id --where '{"tag":"top"}'   # what will my op hit?
 lm op extrude scene.json --node id --where '...' --distance 4 --save
@@ -46,9 +47,11 @@ lm render scene.json -s 640 --samples 1 -o /tmp/check.png
 ## Recipes
 
 **Hard-surface part (car body, enclosure, bracket).**
-Primitive or extruded profile → `crease` the silhouette edges → `subsurf` 2 →
-optional `mirror` for symmetry → inspect volume and silhouette in a 640 px
+Primitive or extruded profile → `bevel` the sharp edges (0.5–2 mm) → `subsurf`
+2 → optional `mirror` for symmetry → inspect volume and silhouette in a 640 px
 render. Keep the render camera at 35–60 mm; 20 mm distorts, 100 mm flattens.
+`bevel` is a chamfer: it needs a closed shell, and a `subsurf` after it turns the
+chamfer into a rounded edge. Do not bevel a plane.
 
 **Turned part (wheel, flange, vase).**
 `cylinder` with `axis`, or a `tube` path for a profile sweep. Subsurf 1 with
@@ -73,10 +76,11 @@ as strip lights (they are what make metal read as metal). Matte ground, exposure
 
 ## What v0.1 cannot do
 
-No booleans, bevel, UV unwrapping, image textures, transparency, path tracing,
-sculpting, rigging, animation, physics, PCB, GLB import, or FBX. If a task needs
-one of those, say so and use the closest primitive-based approximation, or split
-the shape into separate objects that overlap instead of subtracting.
+No booleans, multi-segment bevel, UV unwrapping, image textures, transparency,
+path tracing, sculpting, rigging, animation, physics, PCB, GLB import, or FBX.
+If a task needs one of those, say so and use the closest primitive-based
+approximation, or split the shape into separate objects that overlap instead of
+subtracting.
 
 ## Extending the code
 

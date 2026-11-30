@@ -27,11 +27,11 @@ function studioScene() {
   });
 }
 
-test("the fast renderer produces a non-trivial PNG", () => {
+test("the fast renderer produces a non-trivial PNG", async () => {
   const scene = studioScene();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lm-render-"));
   const file = path.join(dir, "smoke.png");
-  const stats = renderToFile(scene, file, { width: 160, height: 120, samples: 1 });
+  const stats = await renderToFile(scene, file, { width: 160, height: 120, samples: 1 });
   assert.equal(stats.triangles > 100, true);
   const buf = fs.readFileSync(file);
   assert.equal(buf.readUInt32BE(0), 0x89504e47, "PNG signature");
@@ -40,9 +40,9 @@ test("the fast renderer produces a non-trivial PNG", () => {
   assert.ok(stats.ms >= 0);
 });
 
-test("the renderer shades: centre of frame differs from a corner", () => {
+test("the renderer shades: centre of frame differs from a corner", async () => {
   const scene = studioScene();
-  const { rgba, width, height } = renderScene(scene, { width: 96, height: 96, samples: 1 });
+  const { rgba, width, height } = await renderScene(scene, { width: 96, height: 96, samples: 1 });
   const px = (x, y) => {
     const i = (y * width + x) * 4;
     return [rgba[i], rgba[i + 1], rgba[i + 2]];
@@ -56,16 +56,16 @@ test("the renderer shades: centre of frame differs from a corner", () => {
   assert.ok(colours.size > 50, "shading should produce gradients, not flat colour");
 });
 
-test("renderer rejects a scene with no camera", () => {
+test("renderer rejects a scene with no camera", async () => {
   const scene = studioScene();
   scene.cameras = [];
-  assert.throws(() => renderScene(scene, { width: 16, height: 16 }), /no camera/);
+  await assert.rejects(() => renderScene(scene, { width: 16, height: 16 }), /no camera/);
 });
 
-test("supersampling changes edge pixels but not the size", () => {
+test("supersampling changes edge pixels but not the size", async () => {
   const scene = studioScene();
-  const a = renderScene(scene, { width: 64, height: 64, samples: 1 });
-  const b = renderScene(scene, { width: 64, height: 64, samples: 2 });
+  const a = await renderScene(scene, { width: 64, height: 64, samples: 1 });
+  const b = await renderScene(scene, { width: 64, height: 64, samples: 2 });
   assert.equal(a.width, 64);
   assert.equal(b.width, 64);
   assert.equal(a.rgba.length, b.rgba.length);

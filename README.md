@@ -37,18 +37,22 @@ Implemented and tested in this build:
 | --- | --- |
 | Kernel | n-gon mesh, half-edge adjacency, weld, auto-smooth normals, manifold/orientation checks, signed volume |
 | Primitives | box, cylinder/cone, sphere, torus, plane, tube (swept path), axis option, local offsets |
-| Ops | extrude region, inset, solidify, mirror, radial/linear array, crease, smooth, delete |
-| Modifiers | mirror, array, solidify, subsurf (Catmull-Clark, creases), crease, smooth |
+| Ops | extrude region, inset, bevel every edge, solidify, mirror, radial/linear array, crease, smooth, delete |
+| Modifiers | mirror, array, solidify, bevel (chamfer), subsurf (Catmull-Clark, creases), crease, smooth |
 | Selection | by tag, material, normal, box, plane, boundary, index, random, grow, connected, not/and/or |
 | Materials | Principled-style base/metallic/roughness/coat/emission, colour management |
 | Render | `fast`: z-buffer, 2x SSAA, shadow map, GGX sun + point lights, IBL ambient and metal reflections, analytic ground, ACES tonemap, PNG |
 | Scene | nodes, transforms (TRS), cameras (perspective/ortho, look-at), sun/point/area lights, environment softboxes |
 | I/O | OBJ + MTL export/import, binary+ASCII STL export/import, GLB export |
-| CLI | `new build info select op render turntable export run doctor schema` |
+| CLI | `new build info select op render turntable watch export run doctor schema` |
 
-Deliberately **not** in v0.1 (see the roadmap): booleans, bevel, sculpt brushes,
+Deliberately **not** in v0.1 (see the roadmap): booleans, sculpt brushes,
 rigging, animation, path tracing, PCB. `lm build` reports them as skipped rather
 than pretending.
+
+A `bevel` is a single-segment chamfer (the classic bevel-then-subdivide
+workflow). It needs a closed shell; an open surface is left untouched with a
+warning instead of being torn apart.
 
 ## Install
 
@@ -74,9 +78,10 @@ lm export bracket/scene.json --format stl
 The shipped demo is a car wheel — 8 objects, 14k triangles, one shadow map:
 
 ```sh
-lm run examples/wheel/scene.json   # not needed; it is already JSON
+lm build examples/wheel/scene.json   # 8 objects, all watertight
 lm render examples/wheel/scene.json -o examples/wheel.png -s 900
 lm turntable examples/wheel/scene.json --frames 48 --out wheel-spin.mp4
+lm watch examples/wheel/scene.json --render --size 480
 ```
 
 ![car wheel](examples/wheel.png)
@@ -123,8 +128,9 @@ Full reference: [docs/FORMAT.md](docs/FORMAT.md). Modelling recipes and pitfalls
 | `lm build <scene>` | Evaluate the stack, check watertightness, volume, issues (exit 2 on broken geometry) |
 | `lm select <scene> --node id --where '<selector>'` | Inspect what a selector hits before you use it |
 | `lm op <op> <scene> --node id [--where ...] [--out f.obj \| --save]` | One modeling operation; `--save` bakes it into `assets/` and rewrites the JSON |
-| `lm render <scene> [-s 900] [--samples 2] [-o f.png]` | Fast render |
+| `lm render <scene> [-s 900] [--samples 2] [-o f.png] [--threads N]` | Fast render |
 | `lm turntable <scene> [--frames 48]` | Orbit render → mp4 via ffmpeg |
+| `lm watch <scene> [--render]` | Rebuild (and repaint a preview) whenever the scene or an asset changes |
 | `lm export <scene> --format obj\|stl\|glb` | Export (OBJ also writes the MTL) |
 | `lm run script.js` | Build a scene from a JS module (default export = scene or function) |
 | `lm doctor` | Machine check |
@@ -155,7 +161,11 @@ Everything is software, on purpose — no GPU, no browser, no native module.
 1. Every object is evaluated and flattened into world-space triangles.
 2. A 1024² shadow map is rendered from the strongest shadow-casting sun.
 3. Triangles are rasterized with a z-buffer at `samples`× (2× = 4× the pixels),
-   with perspective-correct world position and normals per pixel.
+   with perspective-correct world position and normals per pixel. Shading is
+   allocation-free and folds the GGX terms so a pixel costs one reciprocal
+   instead of four; softbox reflections are looked up in a dot-product table.
+   `--threads N` renders bands on worker threads (opt-in: workers cost ~1 s to
+   start on a phone, so the single-threaded path is the default).
 4. Shading: sun and point lights with GGX specular, image-based ambient light
    from a gradient environment plus softboxes, a reflection term that gives
    metals their streaks, optional coat, emission.
@@ -168,15 +178,20 @@ useful for agents that cannot view images.
 
 ## Measured limits on this machine
 
-8 cores, ~1.7 GB RAM, ~2 GB disk: 900×900 at 2× SS takes about a minute for the
-14k-triangle wheel. Keep working previews at 512–640 and 1× SS; keep scenes under
-~300k triangles. The CLI reports the numbers rather than guessing.
+8 slow cores, ~1.7 GB RAM, ~2 GB disk: the 14k-triangle wheel at 900×900 with
+2× SS takes ~8 s single-threaded (it was ~29 s before the shading pass), and
+`lm render` now prints a geometry/shadow/raster/resolve breakdown. Keep working
+previews at 512–640 and 1× SS; keep scenes under ~300k triangles. Geometry and
+the shadow map are cached across `turntable` frames, which are camera-only.
+
+Worker threads are opt-in (`--threads N`) because this phone gives background
+threads a fraction of the CPU and worker isolates take ~1 s to start.
 
 ## Roadmap
 
-- **v0.2** hard surface + shading: n-gon booleans, bevel, curve objects and text,
-  procedural node graphs, image textures, HDR studio env, CPU path tracer with
-  denoise, decals, `lm anim-render`.
+- **v0.2** hard surface + shading: n-gon booleans, multi-segment bevel, curve
+  objects and text, procedural textures, image textures, HDR studio env, CPU
+  path tracer with denoise, decals, `lm anim-render`.
 - **v0.3** characters: sculpt brushes + dyntopo, hair curves, armature, auto and
   painted skin weights, FK/IK, shape keys, toon shading with outlines.
 - **v0.4** animation + interchange: keyframes and easing, expression drivers, NLA,

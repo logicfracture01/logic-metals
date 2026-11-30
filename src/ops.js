@@ -344,3 +344,146 @@ export function smoothVertices(mesh, faces, strength = 0.5) {
   for (const [vi, p] of target) m.v[vi] = p;
   return m;
 }
+
+// Chamfer every edge: inset each face by `width`, bridge the gaps with quads
+// along the old edges, and cap the old vertices with n-gons. Closed manifolds
+// only — a chamfer of an open surface would need boundary handling that is not
+// worth guessing at.
+//
+// This is a single-segment bevel. Put a `subsurf` after it for a rounded edge,
+// which is the usual pipeline (bevel to hold the shape, subdivide to soften).
+export function bevelMesh(mesh, width = 0.1) {
+  const m = mesh.clone();
+  if (!(width > 0)) return m;
+
+  const edges = mesh.edges();
+  for (const [, e] of edges) if (e.faces.length !== 2) return m;
+
+  const directed = new Map();
+  for (let fi = 0; fi < mesh.f.length; fi++) {
+    const face = mesh.f[fi];
+    for (let i = 0; i < face.length; i++) {
+      directed.set(face[i] + ":" + face[(i + 1) % face.length], fi);
+    }
+  }
+
+  const faceNormals = mesh.f.map((face) => mesh.faceNormal(face));
+  const positions = mesh.f.map((face, fi) => {
+    const n = face.length;
+    return face.map((vi, i) => {
+      const v = mesh.v[vi];
+      const prev = mesh.v[face[(i + n - 1) % n]];
+      const next = mesh.v[face[(i + 1) % n]];
+      const d1 = v3.norm(v3.sub(prev, v));
+      const d2 = v3.norm(v3.sub(next, v));
+      const b = v3.add(d1, d2);
+      let bl = v3.len(b);
+      let dir;
+      if (bl < 1e-6) {
+        // A straight corner: inset perpendicular to the edge.
+        dir = v3.norm(v3.cross(faceNormals[fi], d1));
+        bl = 2;
+      } else {
+        dir = v3.mul(b, 1 / bl);
+      }
+      // |d1+d2| = 2 cos(theta/2); move width / sin(theta/2) along the bisector
+      // so the new corner is exactly `width` from both edges.
+      const halfSin = Math.sqrt(Math.max(0.04, 1 - (bl * bl) / 4));
+      let mag = bl > 1.98 ? width : width / halfSin;
+      const shortest = Math.min(v3.dist(v, prev), v3.dist(v, next));
+      mag = Math.min(mag, shortest * 0.45);
+      return v3.add(v, v3.mul(dir, mag));
+    });
+  });
+
+  const out = new Mesh();
+  const cache = new Map();
+  const copyOf = (fi, vi, p) => {
+    const k = fi + ":" + vi;
+    let idx = cache.get(k);
+    if (idx === undefined) {
+      idx = out.addVertex(p);
+      cache.set(k, idx);
+    }
+    return idx;
+  };
+
+  // The inset faces keep their winding, tags and materials.
+  for (let fi = 0; fi < mesh.f.length; fi++) {
+    const face = mesh.f[fi];
+    const loop = face.map((vi, i) => copyOf(fi, vi, positions[fi][i]));
+    out.addFace(loop, mesh.ft[fi], mesh.fm[fi]);
+  }
+
+  const addOriented = (loop, tag) => {
+    // Newell normal of the proposed loop; flip it when it faces into the solid.
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < loop.length; i++) {
+      const p = out.v[loop[i]];
+      const q = out.v[loop[(i + 1) % loop.length]];
+      nx += (p[1] - q[1]) * (p[2] + q[2]);
+      ny += (p[2] - q[2]) * (p[0] + q[0]);
+      nz += (p[0] - q[0]) * (p[1] + q[1]);
+    }
+    out.addFace(nx * tag[0] + ny * tag[1] + nz * tag[2] < 0 ? loop.slice().reverse() : loop, "bevel", null);
+  };
+
+  // One quad per old edge, wound from the directed edge of the first face.
+  for (const [key, e] of edges) {
+    let a = e.a, b = e.b;
+    let f0 = directed.get(a + ":" + b);
+    if (f0 === undefined) {
+      const t = a; a = b; b = t;
+      f0 = directed.get(a + ":" + b);
+    }
+    const f1 = directed.get(b + ":" + a);
+    const face0 = mesh.f[f0], face1 = mesh.f[f1];
+    const ia0 = face0.indexOf(a), ib0 = face0.indexOf(b);
+    const ia1 = face1.indexOf(a), ib1 = face1.indexOf(b);
+    const loop = [
+      copyOf(f0, a, positions[f0][ia0]),
+      copyOf(f0, b, positions[f0][ib0]),
+      copyOf(f1, b, positions[f1][ib1]),
+      copyOf(f1, a, positions[f1][ia1]),
+    ];
+    const n0 = faceNormals[f0], n1 = faceNormals[f1];
+    addOriented(loop, [n0[0] + n1[0], n0[1] + n1[1], n0[2] + n1[2]]);
+  }
+
+  // One cap per old vertex, with its face copies sorted around the normal.
+  const incident = mesh.v.map(() => []);
+  for (let fi = 0; fi < mesh.f.length; fi++) {
+    for (const vi of mesh.f[fi]) incident[vi].push(fi);
+  }
+  for (let vi = 0; vi < mesh.v.length; vi++) {
+    const faces = incident[vi];
+    if (faces.length < 3) continue;
+    const v = mesh.v[vi];
+    let nx = 0, ny = 0, nz = 0;
+    const items = [];
+    for (const fi of faces) {
+      const ni = faceNormals[fi];
+      nx += ni[0]; ny += ni[1]; nz += ni[2];
+      const ci = mesh.f[fi].indexOf(vi);
+      const p = positions[fi][ci];
+      items.push({ idx: copyOf(fi, vi, p), p });
+    }
+    const n = v3.norm([nx, ny, nz]);
+    if (v3.len2(n) < 1e-12) continue;
+    let d0 = v3.sub(items[0].p, v);
+    d0 = v3.sub(d0, v3.mul(n, v3.dot(d0, n)));
+    if (v3.len2(d0) < 1e-12) continue;
+    const a1 = v3.norm(d0);
+    const a2 = v3.cross(n, a1);
+    for (const it of items) {
+      const d = v3.sub(v3.sub(it.p, v), v3.mul(n, v3.dot(v3.sub(it.p, v), n)));
+      it.angle = Math.atan2(v3.dot(d, a2), v3.dot(d, a1));
+    }
+    items.sort((x, y) => x.angle - y.angle);
+    addOriented(items.map((it) => it.idx), [n[0], n[1], n[2]]);
+  }
+
+  out.__edgeCache = null;
+  out.orient();
+  return out;
+}
