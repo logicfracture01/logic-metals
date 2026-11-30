@@ -1,0 +1,377 @@
+{
+  "version": "logic-metals/scene/1",
+  "name": "wheel",
+  "materials": [
+    {
+      "id": "rubber",
+      "base": "#111215",
+      "metallic": 0,
+      "roughness": 0.86
+    },
+    {
+      "id": "rim",
+      "base": "#d5d9df",
+      "metallic": 1,
+      "roughness": 0.11,
+      "coat": 0.4
+    },
+    {
+      "id": "dark-steel",
+      "base": "#6f747c",
+      "metallic": 1,
+      "roughness": 0.4
+    },
+    {
+      "id": "disc",
+      "base": "#9aa0a8",
+      "metallic": 1,
+      "roughness": 0.38
+    },
+    {
+      "id": "anodized",
+      "base": "#b3202c",
+      "metallic": 0.9,
+      "roughness": 0.28,
+      "coat": 0.5
+    },
+    {
+      "id": "brass",
+      "base": "#c8a12a",
+      "metallic": 1,
+      "roughness": 0.22
+    }
+  ],
+  "nodes": [
+    {
+      "id": "tire",
+      "type": "mesh",
+      "material": "rubber",
+      "base": {
+        "type": "torus",
+        "major": 26,
+        "minor": 8,
+        "segments": 128,
+        "sides": 24,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          0,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "rim-barrel",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "cylinder",
+        "radius": 19.4,
+        "depth": 11,
+        "segments": 96,
+        "axis": "x"
+      },
+      "modifiers": [
+        {
+          "type": "crease",
+          "select": "all",
+          "value": 0.8
+        },
+        {
+          "type": "subsurf",
+          "levels": 1
+        }
+      ],
+      "transform": {
+        "location": [
+          0,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "rim-lips",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 19.4,
+        "minor": 0.75,
+        "segments": 96,
+        "sides": 10,
+        "axis": "x",
+        "translate": [
+          -5.4,
+          0,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 2,
+          "offset": [
+            10.8,
+            0,
+            0
+          ]
+        }
+      ],
+      "transform": {
+        "location": [
+          0,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "spokes",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          3.4,
+          15.5,
+          3
+        ],
+        "translate": [
+          0,
+          11,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        },
+        {
+          "type": "crease",
+          "select": "all",
+          "value": 0.9
+        },
+        {
+          "type": "subsurf",
+          "levels": 2
+        }
+      ],
+      "transform": {
+        "location": [
+          0,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "hub",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "cylinder",
+        "radius": 6.4,
+        "depth": 15,
+        "segments": 64,
+        "axis": "x"
+      },
+      "modifiers": [
+        {
+          "type": "crease",
+          "select": "all",
+          "value": 0.75
+        },
+        {
+          "type": "subsurf",
+          "levels": 1
+        }
+      ],
+      "transform": {
+        "location": [
+          0,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "center-cap",
+      "type": "mesh",
+      "material": "anodized",
+      "base": {
+        "type": "cylinder",
+        "radius": 3.4,
+        "depth": 2.6,
+        "segments": 48,
+        "axis": "x"
+      },
+      "modifiers": [
+        {
+          "type": "crease",
+          "select": "all",
+          "value": 0.7
+        },
+        {
+          "type": "subsurf",
+          "levels": 1
+        }
+      ],
+      "transform": {
+        "location": [
+          7.4,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "brake-disc",
+      "type": "mesh",
+      "material": "disc",
+      "base": {
+        "type": "cylinder",
+        "radius": 15,
+        "depth": 1.2,
+        "segments": 96,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          -4.4,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "lug-nuts",
+      "type": "mesh",
+      "material": "brass",
+      "base": {
+        "type": "cylinder",
+        "radius": 1.15,
+        "depth": 2.4,
+        "segments": 24,
+        "axis": "x",
+        "translate": [
+          0,
+          4.6,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          7.2,
+          34,
+          0
+        ]
+      }
+    },
+    {
+      "id": "cam",
+      "type": "camera",
+      "lens": 52,
+      "at": [
+        78,
+        52,
+        84
+      ],
+      "look": [
+        0,
+        28,
+        0
+      ],
+      "color": "#fff6e8"
+    },
+    {
+      "id": "key",
+      "type": "light",
+      "kind": "sun",
+      "direction": [
+        -0.45,
+        -1,
+        -0.35
+      ],
+      "intensity": 3.4,
+      "color": "#fff6e8",
+      "castShadow": true
+    },
+    {
+      "id": "fill",
+      "type": "light",
+      "kind": "sun",
+      "direction": [
+        0.85,
+        -0.2,
+        0.35
+      ],
+      "intensity": 0.55,
+      "color": "#dfe6f5",
+      "castShadow": false
+    }
+  ],
+  "render": {
+    "engine": "fast",
+    "size": [
+      900,
+      900
+    ],
+    "samples": 2,
+    "exposure": 1.1,
+    "env": {
+      "top": "#f4f6fa",
+      "horizon": "#b9bec6",
+      "bottom": "#2b2d32",
+      "strength": 1.2,
+      "softboxes": [
+        {
+          "dir": [
+            0.25,
+            0.95,
+            0.2
+          ],
+          "size": 0.42,
+          "intensity": 4.5
+        },
+        {
+          "dir": [
+            -0.85,
+            0.35,
+            0.25
+          ],
+          "size": 0.1,
+          "intensity": 14
+        },
+        {
+          "dir": [
+            0.6,
+            0.25,
+            -0.75
+          ],
+          "size": 0.12,
+          "intensity": 8
+        }
+      ]
+    },
+    "ground": {
+      "color": "#2b2d31",
+      "roughness": 0.55,
+      "metallic": 0
+    },
+    "fog": 0.0018
+  }
+}

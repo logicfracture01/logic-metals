@@ -1,0 +1,90 @@
+# Working with logic-metals (for agents)
+
+Read this before writing a scene. The kernel is small; the rules below prevent
+most bad output.
+
+## The loop
+
+```sh
+lm build scene.json                 # does it evaluate? is it watertight?
+lm select scene.json --node id --where '{"tag":"top"}'   # what will my op hit?
+lm op extrude scene.json --node id --where '...' --distance 4 --save
+lm build scene.json
+lm render scene.json -s 640 --samples 1 -o /tmp/check.png
+```
+
+`--json` on any command gives machine-readable output. Exit code 2 from
+`lm build` means non-manifold or degenerate geometry: fix it, do not render it.
+
+## Hard rules
+
+1. **Millimetres, Y up, right-handed.** A 40 mm cube is `size: [40, 40, 40]`.
+   Ground is `y = 0`. Camera `look` can be a node id.
+2. **Rotations are Euler XYZ in degrees**, applied X then Y then Z.
+3. **Object transforms are world-space and independent.** There is no parenting
+   in v0.1, so an assembly offset must be repeated in every node's
+   `transform.location` (the wheel repeats `[0, 34, 0]` for every part).
+4. **`base.translate` happens before modifiers.** This is how you move a box
+   off-centre and then radial-array it around the origin. `transform` happens
+   after the stack, so it cannot do that.
+5. **`axis` points primitives along X/Y/Z.** Cylinders and tori are built along
+   Y unless told otherwise; a wheel axle wants `"axis": "x"`.
+6. **Subsurf shrinks.** Catmull-Clark on a 2 mm cube gives ≈ 3.33 mm³, not 8.
+   Add `crease` (0.8–1) on the edges that must stay sharp, or compensate the
+   dimensions. Do not subsurf a part whose exact size matters without checking
+   `lm build` afterwards.
+7. **Crease is per-face-edge.** `{ "type": "crease", "select": "all", "value": 1 }`
+   creases every edge of the selection. For a box that means all 12 edges.
+8. **Tags survive ops.** Extruding a `cap-top` face keeps the tag; new walls
+   inherit the face tag too. Name your tags early if later ops depend on them.
+9. **Selectors are predicates, not clicks.** `{"normal":[0,1,0],"tolerance":0.05}`
+   means `dot >= 0.95`. Prefer `tag`, `material` and `box` over normals for
+   anything that must be stable after an edit.
+10. **One material per object** in the scene format. Split the part into several
+    nodes when regions need different materials.
+
+## Recipes
+
+**Hard-surface part (car body, enclosure, bracket).**
+Primitive or extruded profile → `crease` the silhouette edges → `subsurf` 2 →
+optional `mirror` for symmetry → inspect volume and silhouette in a 640 px
+render. Keep the render camera at 35–60 mm; 20 mm distorts, 100 mm flattens.
+
+**Turned part (wheel, flange, vase).**
+`cylinder` with `axis`, or a `tube` path for a profile sweep. Subsurf 1 with
+crease 0.8 keeps the rim edge; add small tori for lips and rings.
+
+**Assembly (wheel).**
+Build in local space around the origin, then give every node the same
+`transform.location`. Radial patterns come from
+`{ "type": "array", "count": 5, "angle": 72, "axis": "x" }` plus
+`base.translate` to offset the seed part.
+
+**Character bust (v0.1 approximation).**
+`sphere` → `subsurf` 2 → `smooth` selected regions → separate nodes for hair and
+eyes. Sculpt brushes, rigs and toon shading are v0.3; do not promise them yet.
+Use `material: { "type": "toon" }` in the file now, but the v0.1 renderer shades
+it as principled.
+
+**Product shot.**
+Three-light studio: one shadow-casting sun, one cool fill, environment softboxes
+as strip lights (they are what make metal read as metal). Matte ground, exposure
+1.0–1.2, 900 px at 2× SS.
+
+## What v0.1 cannot do
+
+No booleans, bevel, UV unwrapping, image textures, transparency, path tracing,
+sculpting, rigging, animation, physics, PCB, GLB import, or FBX. If a task needs
+one of those, say so and use the closest primitive-based approximation, or split
+the shape into separate objects that overlap instead of subtracting.
+
+## Extending the code
+
+- Primitives: `src/primitives.js` (`PRIMITIVES`), return a `Mesh`, keep faces
+  tagged.
+- Ops: `src/ops.js`, take `(mesh, ...args)`, return a new `Mesh`
+  (or `{mesh, faces}`), and reset `mesh.__edgeCache = null`.
+- Modifiers: `src/modifiers.js`, add a case to the switch.
+- Selectors: `src/select.js`, extend `selectFaces`.
+- Renderer: `src/render.js`; materials in `src/scene.js` via `materialFrom`.
+- Every new behavior needs a test in `test/` (`npm test`).

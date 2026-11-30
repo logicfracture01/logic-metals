@@ -1,0 +1,202 @@
+# Logic Metals
+
+**A 3D creation suite for machines that think.** Blender's capability menu, as a
+CLI: a scene is JSON plus a script, geometry is quad/n-gon meshes with a modifier
+stack, and everything renders through a software rasterizer or a CPU path tracer.
+Characters, cars, products, PCBs — no GUI, no binary project file, no npm
+dependencies.
+
+```
+  ┌──────────────────────────────────────────┐
+  │  L O G I C   M E T A L S                 │
+  │  mesh · sculpt · rig · render · pcb      │
+  └──────────────────────────────────────────┘
+```
+
+Sibling of [`logic-motion`](https://github.com/logicfracture01/logic-motion)
+(video), `logic-edit` (editing) and `logic-audio` (sound). Same rules: plain
+Node ≥18, text files you can diff and generate, deterministic output,
+agent-readable docs and `--json` on every command.
+
+- **Quad/n-gon kernel.** Geometry is polygons with half-edge adjacency, not
+  triangle soup. Subdivision, extrusion, inset, solidify, bevel and n-gon
+  booleans need real topology, so that is what the kernel stores.
+- **Non-destructive.** An object is a base mesh plus a modifier stack. The base
+  is never destroyed; edits are lines in `scene.json`.
+- **Selectors, not clicks.** A terminal cannot hit a face, so every operation
+  addresses geometry by predicate: `{"faces":{"normal":[0,1,0],"tolerance":0.05}}`.
+  Every op returns a named selection later ops can reuse.
+- **Zero dependencies.** Only Node. PNG is written with `node:zlib`; even the
+  renderer is plain JavaScript.
+
+## Status: v0.1 — the spine
+
+Implemented and tested in this build:
+
+| Area | What works |
+| --- | --- |
+| Kernel | n-gon mesh, half-edge adjacency, weld, auto-smooth normals, manifold/orientation checks, signed volume |
+| Primitives | box, cylinder/cone, sphere, torus, plane, tube (swept path), axis option, local offsets |
+| Ops | extrude region, inset, solidify, mirror, radial/linear array, crease, smooth, delete |
+| Modifiers | mirror, array, solidify, subsurf (Catmull-Clark, creases), crease, smooth |
+| Selection | by tag, material, normal, box, plane, boundary, index, random, grow, connected, not/and/or |
+| Materials | Principled-style base/metallic/roughness/coat/emission, colour management |
+| Render | `fast`: z-buffer, 2x SSAA, shadow map, GGX sun + point lights, IBL ambient and metal reflections, analytic ground, ACES tonemap, PNG |
+| Scene | nodes, transforms (TRS), cameras (perspective/ortho, look-at), sun/point/area lights, environment softboxes |
+| I/O | OBJ + MTL export/import, binary+ASCII STL export/import, GLB export |
+| CLI | `new build info select op render turntable export run doctor schema` |
+
+Deliberately **not** in v0.1 (see the roadmap): booleans, bevel, sculpt brushes,
+rigging, animation, path tracing, PCB. `lm build` reports them as skipped rather
+than pretending.
+
+## Install
+
+```sh
+git clone <your-repo> logic-metals
+cd logic-metals
+npm link          # puts `logic-metals` and `lm` on your PATH
+
+lm doctor         # node version, cores, RAM, disk, ffmpeg
+```
+
+Node ≥18 is the only requirement. `ffmpeg` is optional (turntables only).
+
+## Quick start
+
+```sh
+lm new bracket                 # scene.json + assets/
+lm build bracket/scene.json    # evaluate, validate, report volumes
+lm render bracket/scene.json   # -> bracket/scene.png
+lm export bracket/scene.json --format stl
+```
+
+The shipped demo is a car wheel — 8 objects, 14k triangles, one shadow map:
+
+```sh
+lm run examples/wheel/scene.json   # not needed; it is already JSON
+lm render examples/wheel/scene.json -o examples/wheel.png -s 900
+lm turntable examples/wheel/scene.json --frames 48 --out wheel-spin.mp4
+```
+
+![car wheel](examples/wheel.png)
+
+## Scene format, in one screen
+
+Units are **millimetres**, **Y is up**, right-handed. One file = one scene.
+
+```json
+{
+  "version": "logic-metals/scene/1",
+  "name": "wheel",
+  "materials": [
+    { "id": "rim", "base": "#d5d9df", "metallic": 1, "roughness": 0.11, "coat": 0.4 }
+  ],
+  "nodes": [
+    {
+      "id": "spokes", "type": "mesh", "material": "rim",
+      "base": { "type": "box", "size": [3.4, 15.5, 3], "translate": [0, 11, 0] },
+      "modifiers": [
+        { "type": "array", "count": 5, "angle": 72, "axis": "x" },
+        { "type": "crease", "select": "all", "value": 0.9 },
+        { "type": "subsurf", "levels": 2 }
+      ],
+      "transform": { "location": [0, 34, 0] }
+    },
+    { "id": "cam", "type": "camera", "lens": 52, "at": [78, 52, 84], "look": [0, 28, 0] },
+    { "id": "key", "type": "light", "kind": "sun", "direction": [-0.45, -1, -0.35],
+      "intensity": 3.4, "color": "#fff6e8" }
+  ],
+  "render": { "engine": "fast", "size": [900, 900], "samples": 2, "exposure": 1.1 }
+}
+```
+
+Full reference: [docs/FORMAT.md](docs/FORMAT.md). Modelling recipes and pitfalls:
+[docs/AGENTS.md](docs/AGENTS.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `lm new <dir>` | Scaffold a scene with a rounded cube, camera and two lights |
+| `lm info <scene>` | Objects, verts/faces/tris, bounds, materials, cameras |
+| `lm build <scene>` | Evaluate the stack, check watertightness, volume, issues (exit 2 on broken geometry) |
+| `lm select <scene> --node id --where '<selector>'` | Inspect what a selector hits before you use it |
+| `lm op <op> <scene> --node id [--where ...] [--out f.obj \| --save]` | One modeling operation; `--save` bakes it into `assets/` and rewrites the JSON |
+| `lm render <scene> [-s 900] [--samples 2] [-o f.png]` | Fast render |
+| `lm turntable <scene> [--frames 48]` | Orbit render → mp4 via ffmpeg |
+| `lm export <scene> --format obj\|stl\|glb` | Export (OBJ also writes the MTL) |
+| `lm run script.js` | Build a scene from a JS module (default export = scene or function) |
+| `lm doctor` | Machine check |
+| `lm schema` | Cheat sheet for the file format |
+
+Every command accepts `--json`.
+
+### Selector cheat sheet
+
+```json
+"all"
+{ "tag": "cap-top" }
+{ "material": "rim" }
+{ "normal": [0, 1, 0], "tolerance": 0.05 }       // or "angle": 25
+{ "box": { "min": [0, 0, 0], "max": [10, 10, 10] } }
+{ "plane": { "point": [0, 0, 0], "normal": [0, 1, 0], "tolerance": 0.1 } }
+{ "boundary": true }
+{ "index": [3, 4] }
+{ "grow": 1 }                                     // from the current selection
+{ "not": { "tag": "top" } }
+{ "or": [ ... ] }  { "and": [ ... ] }
+```
+
+## How the renderer works
+
+Everything is software, on purpose — no GPU, no browser, no native module.
+
+1. Every object is evaluated and flattened into world-space triangles.
+2. A 1024² shadow map is rendered from the strongest shadow-casting sun.
+3. Triangles are rasterized with a z-buffer at `samples`× (2× = 4× the pixels),
+   with perspective-correct world position and normals per pixel.
+4. Shading: sun and point lights with GGX specular, image-based ambient light
+   from a gradient environment plus softboxes, a reflection term that gives
+   metals their streaks, optional coat, emission.
+5. Pixels with no geometry get an analytic ground plane (with shadows) or the
+   environment gradient.
+6. Resolve: box downsample, ACES filmic tonemap, sRGB, PNG via `node:zlib`.
+
+Try `node tools/ascii.js render.png` to inspect a render as ASCII in a terminal —
+useful for agents that cannot view images.
+
+## Measured limits on this machine
+
+8 cores, ~1.7 GB RAM, ~2 GB disk: 900×900 at 2× SS takes about a minute for the
+14k-triangle wheel. Keep working previews at 512–640 and 1× SS; keep scenes under
+~300k triangles. The CLI reports the numbers rather than guessing.
+
+## Roadmap
+
+- **v0.2** hard surface + shading: n-gon booleans, bevel, curve objects and text,
+  procedural node graphs, image textures, HDR studio env, CPU path tracer with
+  denoise, decals, `lm anim-render`.
+- **v0.3** characters: sculpt brushes + dyntopo, hair curves, armature, auto and
+  painted skin weights, FK/IK, shape keys, toon shading with outlines.
+- **v0.4** animation + interchange: keyframes and easing, expression drivers, NLA,
+  constraints, GLB skin/animation export and import.
+- **v0.5** PCB: board object, footprint library, traces/vias/zones, DRC, Gerber +
+  Excellon export, 3D board render.
+- **v1.0** `lm mcp` server, asset library, instancing, `lm diff`, plugins.
+
+Details and risks: [PLAN.md](PLAN.md).
+
+## Tests
+
+```sh
+npm test
+```
+
+29 tests cover primitive volumes against analytic formulas, manifold checks,
+extrude/inset/solidify/mirror/array, Catmull-Clark with creases, selectors,
+STL/OBJ round-trips, GLB container validity, scene evaluation and the renderer.
+
+## License
+
+MIT.
