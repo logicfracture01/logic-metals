@@ -200,7 +200,9 @@ export class Mesh {
         out.push(j);
       }
       while (out.length > 1 && out[0] === out[out.length - 1]) out.pop();
-      if (new Set(out).size < 3) continue;
+      // A pinch (the same vertex twice) is zero-area; keep the shell manifold.
+      if (new Set(out).size !== out.length) continue;
+      if (out.length < 3) continue;
       nf.push(out);
       nft.push(this.ft[fi]);
       nfm.push(this.fm[fi]);

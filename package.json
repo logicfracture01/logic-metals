@@ -1,6 +1,6 @@
 {
   "name": "logic-metals",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A 3D creation suite for machines that think: quad meshes, modifiers, sculpt and rigging, a software renderer, and PCB export, all from a JSON scene.",
   "type": "module",
   "bin": {

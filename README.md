@@ -29,7 +29,7 @@ agent-readable docs and `--json` on every command.
 - **Zero dependencies.** Only Node. PNG is written with `node:zlib`; even the
   renderer is plain JavaScript.
 
-## Status: v0.1 — the spine
+## Status: v0.2 in progress — hard surface and final look
 
 Implemented and tested in this build:
 
@@ -37,7 +37,7 @@ Implemented and tested in this build:
 | --- | --- |
 | Kernel | n-gon mesh, half-edge adjacency, weld, auto-smooth normals, manifold/orientation checks, signed volume |
 | Primitives | box, cylinder/cone, sphere, torus, plane, tube (swept path), axis option, local offsets |
-| Ops | extrude region, inset, bevel every edge, solidify, mirror, radial/linear array, crease, smooth, delete |
+| Ops | extrude region, inset, bevel every edge, solidify, mirror, radial/linear array, crease, smooth, delete, boolean (union/subtract/intersect) |
 | Modifiers | mirror, array, solidify, bevel (chamfer), subsurf (Catmull-Clark, creases), crease, smooth |
 | Selection | by tag, material, normal, box, plane, boundary, index, random, grow, connected, not/and/or |
 | Materials | Principled-style base/metallic/roughness/coat/emission, **procedural world-space textures** (checker, stripes, gradient, noise, fbm), **toon shading** with steps/highlight/rim |
@@ -47,13 +47,26 @@ Implemented and tested in this build:
 | I/O | OBJ + MTL export/import, binary+ASCII STL export/import, GLB export |
 | CLI | `new build info select op render turntable watch export run doctor schema` |
 
-Deliberately **not** in this version yet (see the roadmap): booleans, sculpt
-brushes, rigging, animation, PCB. `lm build` reports them as skipped rather than
+Deliberately **not** in this version yet (see the roadmap): sculpt brushes,
+rigging, animation, PCB. `lm build` reports them as skipped rather than
 pretending.
 
 A `bevel` is a single-segment chamfer (the classic bevel-then-subdivide
 workflow). It needs a closed shell; an open surface is left untouched with a
 warning instead of being torn apart.
+
+Booleans are BSP-based and operate in world space on two evaluated nodes:
+
+```sh
+lm op boolean scene.json --node body --with bore --mode subtract --save
+```
+
+`--mode` is `subtract` (default), `union` or `intersect`. The operand keeps its
+place in the scene, so hide it with `"visible": false` after baking. Results are
+welded and T-junction stitched, which keeps them manifold for box/cylinder
+cuts; very dense or coplanar inputs can still need cleanup. Prefer a few
+hundred to a few thousand triangles per operand — cutting the 6k-triangle tire
+takes ~12 s on this phone.
 
 Two engines render the same scene. `fast` is the modelling viewport: ~1 µs per
 pixel and 8 s for the 900 px wheel. `path` is for the final look: physically
@@ -214,10 +227,10 @@ below the 200 MB ceiling.
 
 ## Roadmap
 
-- **v0.2** hard surface + shading: n-gon booleans, multi-segment bevel, curve
-  objects and text, image textures, HDR studio env, decals, `lm anim-render`.
-  Shipped early from this list: procedural textures, toon shading, the CPU path
-  tracer and its denoiser.
+- **v0.2** hard surface + shading: multi-segment bevel, curve objects and text,
+  image textures, HDR studio env, decals, `lm anim-render`. Shipped early from
+  this list: procedural textures, toon shading, the CPU path tracer and its
+  denoiser, and n-gon booleans.
 - **v0.3** characters: sculpt brushes + dyntopo, hair curves, armature, auto and
   painted skin weights, FK/IK, shape keys, toon shading with outlines.
 - **v0.4** animation + interchange: keyframes and easing, expression drivers, NLA,

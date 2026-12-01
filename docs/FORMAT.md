@@ -89,8 +89,37 @@ The stack is evaluated top to bottom, then the object transform is applied.
 
 
 Crease matters: `subsurf` alone shrinks a cube (side 2 → volume ≈ 3.33 after one
-level). Add `crease: 1` on the edges you want to stay sharp, or a bevel once it
-lands in v0.2.
+level). Add `crease: 1` on the edges you want to stay sharp, or bevel the edge.
+
+---
+
+## Booleans
+
+Booleans are an edit op, not a modifier, and they run in **world space** on two
+evaluated nodes:
+
+```sh
+lm op boolean scene.json --node body --with bore --mode subtract --save
+```
+
+| Field | Values | Notes |
+| --- | --- | --- |
+| `--node` | node id | the mesh that is kept |
+| `--with` | node id | the operand; must be a closed shell |
+| `--mode` | `subtract` (default), `union`, `intersect` | |
+| `--save` | flag | bake the result to `assets/` and rewrite the scene |
+
+Without `--save` the result is only printed/reported; use `--out file.obj` to
+export it. With `--save`, the node's `transform`, `at`, `rotation` and `scale`
+are removed because the baked vertices already include them, and its modifier
+stack is cleared. The operand node remains in the scene — set
+`"visible": false` so it does not render.
+
+The BSP output is welded and T-junction stitched to stay manifold on ordinary
+box/cylinder cuts. Expect a second or two for simple parts and ~12 s for a
+6k-triangle tire; keep operands in the hundreds-to-thousands of triangles.
+Coplanar or exactly touching faces are the fragile case — offset by 0.1 mm if a
+cut looks wrong.
 
 ---
 

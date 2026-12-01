@@ -19,6 +19,7 @@ import {
   smoothVertices,
   solidify,
 } from "./ops.js";
+import { booleanMesh } from "./csg.js";
 import { Mesh } from "./mesh.js";
 import { PRIMITIVES } from "./primitives.js";
 import { mat4RotateY, mat4TransformPoint, v3 } from "./math.js";
@@ -33,7 +34,7 @@ export async function main(argv) {
   switch (cmd) {
     case "version":
     case "--version":
-      return console.log(`logic-metals 0.1.0 (${SCENE_VERSION})`);
+      return console.log(`logic-metals 0.2.0 (${SCENE_VERSION})`);
     case "new":
       return cmdNew(o);
     case "info": {
@@ -118,7 +119,7 @@ function parseArgs(argv) {
 }
 
 function load(o, rest, required = true) {
-  const file = o._[0] ?? rest.find((x) => x && !x.startsWith("-"));
+  const file = (o._ && o._[0]) ?? rest.find((x) => x && !x.startsWith("-"));
   if (!file) {
     if (!required) return null;
     throw new Error("no scene given (usage: lm build scene.json)");
@@ -223,7 +224,7 @@ function cmdSelect(scene, o) {
 
 function cmdOp(o, rest) {
   const [opName, sceneFile] = o._;
-  if (!opName || !sceneFile) throw new Error("usage: lm op <extrude|inset|bevel|solidify|mirror|crease|smooth|delete> scene.json --node id ...");
+  if (!opName || !sceneFile) throw new Error("usage: lm op <extrude|inset|bevel|solidify|mirror|crease|smooth|delete|boolean> scene.json --node id ...");
   const { scene, file, json, baseDir } = load({}, [sceneFile]);
   const nodeId = o.node;
   if (!nodeId) throw new Error("--node <id> is required");
@@ -253,6 +254,18 @@ function cmdOp(o, rest) {
       const width = Number(o.width ?? o.amount ?? 0.5);
       mesh = bevelMesh(mesh, width);
       produced = `beveled every edge by ${width}mm`;
+      break;
+    }
+    case "boolean": {
+      const withId = o.with ?? o["with-node"] ?? o.b;
+      if (!withId) throw new Error("boolean needs --with <node id>");
+      const other = scene.objects.find((x) => x.id === withId);
+      if (!other) throw new Error(`no node "${withId}" (have: ${scene.objects.map((x) => x.id).join(", ")})`);
+      if (other === obj) throw new Error("boolean needs two different nodes");
+      const mode = o.mode ?? o.op ?? "subtract";
+      const before = mesh.stats().triangles;
+      mesh = booleanMesh(mesh, other.mesh, mode);
+      produced = `${mode} "${withId}" (${before} tris -> ${mesh.stats().triangles} tris)`;
       break;
     }
     case "solidify":
@@ -307,6 +320,12 @@ function cmdOp(o, rest) {
     const node = json.nodes.find((n) => n.id === nodeId);
     node.base = { type: "file", src: rel, translate: [0, 0, 0] };
     delete node.modifiers;
+    // The op ran in world space, so the baked mesh already includes the
+    // transform. Keeping it would apply the offset twice.
+    delete node.transform;
+    delete node.at;
+    delete node.rotation;
+    delete node.scale;
     fs.writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
     console.log(`  baked into ${rel} and saved ${path.basename(file)}`);
   }
@@ -393,7 +412,7 @@ async function cmdTurntable(scene, file, o) {
 // changes. Polling rather than inotify: it also works for files that are
 // replaced by an editor's atomic save, which is the common case on Android.
 function cmdWatch(o, rest) {
-  const file = o._[0] ?? rest.find((x) => x && !x.startsWith("-"));
+  const file = (o._ && o._[0]) ?? rest.find((x) => x && !x.startsWith("-"));
   if (!file) throw new Error("usage: lm watch scene.json [--render] [--size 640] [--samples 1]");
   const abs = path.resolve(file);
   if (!fs.existsSync(abs)) throw new Error(`no file "${file}"`);
@@ -592,6 +611,9 @@ function schema() {
                solidify thickness · subsurf levels · crease select/value
                bevel width · smooth iterations/strength
 
+  ops          lm op extrude|inset|bevel|solidify|mirror|crease|smooth|delete
+               lm op boolean --node a --with b --mode subtract|union|intersect
+
   selectors    "all" · {tag} · {material} · {normal, tolerance|angle}
                {box:{min,max}} · {plane:{point,normal,tolerance}}
                {boundary:true} · {index:[...]} · {grow:n} · {not:...}
@@ -616,6 +638,7 @@ function help() {
     lm info <scene.json>            objects, counts, bounds
     lm select <scene.json> --node id --where '<selector>'
     lm op <op> <scene.json> --node id [--where ...] [--out file.obj|--save]
+           boolean:    lm op boolean <scene.json> --node a --with b --mode subtract|union|intersect
     lm render <scene.json> [-o out.png] [-s 900] [--samples 2] [--camera id]
                             [--engine fast|path] [--spp 24] [--bounces 5] [--no-denoise]
     lm turntable <scene.json> [--frames 48] [--out spin.mp4]

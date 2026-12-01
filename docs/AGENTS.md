@@ -10,6 +10,7 @@ lm watch scene.json --render --size 480   # rebuild + preview on every save
 lm build scene.json                 # does it evaluate? is it watertight?
 lm select scene.json --node id --where '{"tag":"top"}'   # what will my op hit?
 lm op extrude scene.json --node id --where '...' --distance 4 --save
+lm op boolean scene.json --node body --with bore --mode subtract --save
 lm build scene.json
 lm render scene.json -s 640 --samples 1 -o check.png
 lm render scene.json -s 384 --engine path --spp 16 -o still.png  # final look
@@ -44,6 +45,12 @@ lm render scene.json -s 384 --engine path --spp 16 -o still.png  # final look
    anything that must be stable after an edit.
 10. **One material per object** in the scene format. Split the part into several
     nodes when regions need different materials.
+11. **Booleans run in world space on two evaluated nodes.** Use
+    `lm op boolean --node a --with b --mode subtract|union|intersect --save`.
+    The result is baked and the node's transform is dropped (the vertices
+    already include it), so do not re-apply the location afterwards. Hide the
+    operand with `"visible": false`; it stays in the scene. The cut is only as
+    clean as the inputs: keep both closed and avoid exactly coplanar faces.
 
 ## Recipes
 
@@ -53,6 +60,15 @@ Primitive or extruded profile → `bevel` the sharp edges (0.5–2 mm) → `subs
 render. Keep the render camera at 35–60 mm; 20 mm distorts, 100 mm flattens.
 `bevel` is a chamfer: it needs a closed shell, and a `subsurf` after it turns the
 chamfer into a rounded edge. Do not bevel a plane.
+
+**Hole or recess (bolt hole, vent, port).**
+Make a closed cutter sized 0.1 mm over the hole (a cylinder for round, a box for
+square), put it in the scene as its own node, then
+`lm op boolean --node body --with cutter --mode subtract --save`. The cut is
+world-space: both nodes are evaluated with their transforms first, so place the
+cutter where the hole goes. Hide the cutter (`"visible": false`) after baking.
+Use `union` to fuse two parts, `intersect` to keep the shared volume. Keep
+operands below a few thousand triangles; check `lm build` for watertightness.
 
 **Turned part (wheel, flange, vase).**
 `cylinder` with `axis`, or a `tube` path for a profile sweep. Subsurf 1 with
@@ -77,10 +93,10 @@ as strip lights (they are what make metal read as metal). Matte ground, exposure
 
 ## What this version cannot do
 
-No booleans, multi-segment bevel, UV unwrapping, image textures, transparency,
+No multi-segment bevel, UV unwrapping, image textures, transparency,
 sculpting, rigging, animation, physics, PCB, GLB import, or FBX. If a task needs
-one of those, say so and use the closest primitive-based approximation, or split
-the shape into separate objects that overlap instead of subtracting.
+one of those, say so and use the closest primitive-based approximation. Booleans
+exist but are an edit op (`lm op boolean`), not a live modifier.
 
 The path tracer is for stills: 320–480 px is comfortable, 900 px takes minutes.
 Use `fast` while modelling.
