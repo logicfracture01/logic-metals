@@ -62,6 +62,29 @@ test("mirror duplicates a solid and keeps both watertight", () => {
   assert.equal(m.v.length, 16, "no vertices merged at the plane");
 });
 
+test("mirror welds only the seam and stays watertight", () => {
+  // A box sitting exactly on the plane: the two copies share a face, so the
+  // result must be one closed shell (20 tris), not two overlapping ones.
+  const b = box({ size: [4, 4, 4] });
+  b.transform(mat4Translate(2, 0, 0));
+  const m = mirrorMesh(b, "x");
+  const v = m.validate();
+  assert.equal(v.watertight, true);
+  assert.equal(v.nonManifoldEdges, 0);
+  assert.equal(m.stats().triangles, 20);
+  assert.ok(near(v.volume, 128, 1e-9));
+});
+
+test("mirroring a solid that crosses the plane reports overlap instead of corrupting it", () => {
+  const b = box({ size: [10, 10, 10] });
+  const m = mirrorMesh(b, "x");
+  assert.equal(m.__mirrorStraddles, true);
+  const v = m.validate();
+  // Both shells are kept intact; the caller gets a warning to fix the input.
+  assert.equal(v.watertight, true);
+  assert.equal(v.nonManifoldEdges, 0);
+});
+
 test("array radial repeats around an axis", () => {
   const b = box({ size: [1, 1, 1] });
   b.transform(mat4Translate(0, 5, 0));
@@ -124,6 +147,41 @@ test("bevel keeps curved shells closed", () => {
   const beveled = bevelMesh(c, 0.3);
   assert.equal(beveled.validate().watertight, true);
   assert.ok(beveled.volume() < c.volume() && beveled.volume() > c.volume() * 0.95);
+});
+
+test("multi-segment bevel stays manifold and converges on the round", () => {
+  const b = box({ size: [10, 10, 10] });
+  let prev = 0;
+  for (const seg of [1, 2, 4]) {
+    const beveled = bevelMesh(b, 1.5, seg);
+    const v = beveled.validate();
+    assert.equal(v.watertight, true, `seg ${seg} watertight`);
+    assert.equal(v.nonManifoldEdges, 0, `seg ${seg} manifold`);
+    assert.ok(v.volume > prev, `seg ${seg} cuts less than the previous one`);
+    prev = v.volume;
+    assert.equal(beveled.stats().triangles, 48 * seg - 4);
+  }
+  // The more segments, the closer a 1.5 mm chamfer gets to a true 1 mm round.
+  assert.ok(prev > 925 && prev < 1000, `seg 4 volume ${prev}`);
+});
+
+test("bevel modifier accepts a segment count", () => {
+  const flat = applyModifiers(box({ size: [10, 10, 10] }), [{ type: "bevel", width: 2 }]);
+  const round = applyModifiers(box({ size: [10, 10, 10] }), [{ type: "bevel", width: 2, segments: 3 }]);
+  assert.ok(round.stats().triangles > flat.stats().triangles);
+  assert.equal(round.validate().watertight, true);
+});
+
+test("multi-segment bevel rounds the edge and stays manifold", () => {
+  const b = box({ size: [10, 10, 10] });
+  const one = bevelMesh(b, 1.5, 1);
+  const three = bevelMesh(b, 1.5, 3);
+  assert.equal(three.validate().watertight, true);
+  assert.equal(three.validate().nonManifoldEdges, 0);
+  assert.ok(three.stats().triangles > one.stats().triangles, "more segments, more geometry");
+  // A rounded edge removes less material than a single chamfer, so volume rises.
+  assert.ok(three.volume() > one.volume(), `vol ${three.volume()} vs ${one.volume()}`);
+  assert.ok(three.volume() <= 1000 + 1e-6);
 });
 
 test("bevel modifier rounds a box once subsurf follows it", () => {

@@ -93,8 +93,8 @@ as strip lights (they are what make metal read as metal). Matte ground, exposure
 
 ## What this version cannot do
 
-No multi-segment bevel, UV unwrapping, image textures, transparency,
-sculpting, rigging, animation, physics, PCB, GLB import, or FBX. If a task needs
+No UV unwrapping, image textures, transparency, sculpting, rigging, animation,
+physics, PCB, GLB import, or FBX. Bevel supports `segments` 1–8. If a task needs
 one of those, say so and use the closest primitive-based approximation. Booleans
 exist but are an edit op (`lm op boolean`), not a live modifier.
 

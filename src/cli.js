@@ -233,6 +233,7 @@ function cmdOp(o, rest) {
 
   let mesh = obj.mesh.clone();
   const where = o.where ? JSON.parse(o.where) : undefined;
+  const warnings = [];
   let produced = "all";
   switch (opName) {
     case "extrude": {
@@ -252,8 +253,9 @@ function cmdOp(o, rest) {
     }
     case "bevel": {
       const width = Number(o.width ?? o.amount ?? 0.5);
-      mesh = bevelMesh(mesh, width);
-      produced = `beveled every edge by ${width}mm`;
+      const segments = Number(o.segments ?? 1);
+      mesh = bevelMesh(mesh, width, segments);
+      produced = `beveled every edge by ${width}mm${segments > 1 ? ` in ${segments} segments` : ""}`;
       break;
     }
     case "boolean": {
@@ -274,7 +276,11 @@ function cmdOp(o, rest) {
       break;
     case "mirror": {
       const before = mesh.stats().triangles;
-      mesh = mirrorMesh(mesh, o.axis ?? "x").weld(1e-6);
+      const merge = !o["no-merge"];
+      mesh = mirrorMesh(mesh, o.axis ?? "x", { merge });
+      if (mesh.__mirrorStraddles) {
+        warnings.push("mirror: the mesh crosses the mirror plane, so copies overlap; pass a mesh on one side, or use --no-merge to keep both shells");
+      }
       produced = `mirrored on ${o.axis ?? "x"} (${before} -> ${mesh.stats().triangles} tris)`;
       break;
     }
@@ -302,14 +308,19 @@ function cmdOp(o, rest) {
   }
   const v = mesh.validate();
   if (o.json) {
-    console.log(JSON.stringify({ node: nodeId, op: opName, produced, ...mesh.stats(), watertight: v.watertight }, null, 2));
+    console.log(JSON.stringify({ node: nodeId, op: opName, produced, ...mesh.stats(), watertight: v.watertight, warnings }, null, 2));
   } else {
     console.log(`  ${nodeId}: ${produced} · ${mesh.stats().triangles} tris · ${v.watertight ? "watertight" : "open shell"}`);
+    printWarnings(warnings);
   }
 
   if (o.out) {
-    fs.writeFileSync(o.out, meshToOBJ(mesh, nodeId));
-    console.log(`  wrote ${o.out}`);
+    // --out is always a mesh file (OBJ text). Swap a .json/.stl/etc. suffix for
+    // .obj so nobody saves OBJ data under a scene's .json name; --save writes
+    // the scene instead.
+    const outFile = /\.obj$/i.test(o.out) ? o.out : o.out.replace(/\.[^.\\/]+$/, "") + ".obj";
+    fs.writeFileSync(outFile, meshToOBJ(mesh, nodeId));
+    console.log(`  wrote ${outFile} (mesh; use --save to bake into the scene)`);
   }
   if (o.save) {
     const assets = path.join(baseDir, "assets");
@@ -639,6 +650,8 @@ function help() {
     lm select <scene.json> --node id --where '<selector>'
     lm op <op> <scene.json> --node id [--where ...] [--out file.obj|--save]
            boolean:    lm op boolean <scene.json> --node a --with b --mode subtract|union|intersect
+           mirror:     lm op mirror <scene.json> --node a [--axis x|y|z] [--no-merge]
+           --out writes a mesh .obj; --save bakes into assets/ and rewrites the scene
     lm render <scene.json> [-o out.png] [-s 900] [--samples 2] [--camera id]
                             [--engine fast|path] [--spp 24] [--bounces 5] [--no-denoise]
     lm turntable <scene.json> [--frames 48] [--out spin.mp4]

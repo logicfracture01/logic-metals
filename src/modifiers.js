@@ -57,7 +57,7 @@ export function applyModifiers(mesh, modifiers = [], ctx = {}) {
           ctx.warn?.(`modifier "bevel" needs a closed shell (${open} open or non-manifold edges); skipped`);
           break;
         }
-        m = bevelMesh(m, width);
+        m = bevelMesh(m, width, mod.segments ?? 1);
         break;
       }
       case "triangulate":

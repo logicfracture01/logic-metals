@@ -118,10 +118,19 @@ function appendTransformed(dst, src, mat) {
   }
 }
 
-// Mirror across an axis plane through the origin and weld the seam.
-export function mirrorMesh(mesh, axis = "x") {
-  const m = mesh.clone();
+// Mirror across an axis plane through the origin.
+//
+// Two cases matter:
+//   * The source sits wholly on one side (the normal symmetric-modelling
+//     case): the copy is disjoint or touches the plane along a seam. We weld
+//     only the on-plane (seam) vertices, so off-plane coincidences never merge
+//     two separate shells into a non-manifold mess.
+//   * The source straddles the plane: mirroring overlaps the original. We
+//     detect it and skip welding, returning two intact shells plus a warning
+//     flag, rather than corrupting the topology.
+export function mirrorMesh(mesh, axis = "x", { merge = true, eps = 1e-6 } = {}) {
   const ai = axis === "x" ? 0 : axis === "y" ? 1 : 2;
+  const m = mesh.clone();
   const base = m.v.length;
   for (const p of mesh.v) {
     const q = [p[0], p[1], p[2]];
@@ -131,9 +140,66 @@ export function mirrorMesh(mesh, axis = "x") {
   for (let fi = 0; fi < mesh.f.length; fi++) {
     m.addFace(mesh.f[fi].map((i) => base + i).reverse(), mesh.ft[fi], mesh.fm[fi]);
   }
-  m.weld(1e-7);
+
+  let lo = Infinity, hi = -Infinity;
+  for (const p of mesh.v) { if (p[ai] < lo) lo = p[ai]; if (p[ai] > hi) hi = p[ai]; }
+  const straddles = lo < -eps && hi > eps;
+
+  if (merge && !straddles) weldSeam(m, ai, eps);
   m.__edgeCache = null;
+  m.__mirrorStraddles = straddles;
   return m;
+}
+
+// Weld only the vertices that lie on the mirror plane, then delete the internal
+// wall left where the two copies meet face-to-face. Everything off the plane is
+// left alone, which is what keeps two disjoint shells watertight.
+function weldSeam(m, ai, eps) {
+  const q = 1 / Math.max(eps, 1e-9);
+  const key = (p) => Math.round(p[0] * q) + "," + Math.round(p[1] * q) + "," + Math.round(p[2] * q);
+  const map = new Map();
+  const remap = new Int32Array(m.v.length);
+  const nv = [];
+  for (let i = 0; i < m.v.length; i++) {
+    const p = m.v[i];
+    // Off-plane vertices keep their own slot; only seam vertices collapse.
+    if (Math.abs(p[ai]) > eps) { remap[i] = nv.length; nv.push(p); continue; }
+    const k = key(p);
+    let j = map.get(k);
+    if (j === undefined) { j = nv.length; map.set(k, j); nv.push(p); }
+    remap[i] = j;
+  }
+  const faces = [];
+  const ft = [];
+  const fm = [];
+  const seen = new Map(); // sorted vertex-set key -> face slot
+  const drop = new Set();
+  for (let fi = 0; fi < m.f.length; fi++) {
+    const out = [];
+    for (const i of m.f[fi]) {
+      const j = remap[i];
+      if (out.length && out[out.length - 1] === j) continue;
+      out.push(j);
+    }
+    while (out.length > 1 && out[0] === out[out.length - 1]) out.pop();
+    if (new Set(out).size !== out.length) continue;
+    if (out.length < 3) continue;
+    // A pair of faces with the same vertex set is the interface wall between
+    // the two copies. Drop both so the union is a single closed shell.
+    const sk = [...out].sort((a, b) => a - b).join(",");
+    if (seen.has(sk)) { drop.add(seen.get(sk)); drop.add(faces.length); } else {
+      seen.set(sk, faces.length);
+    }
+    faces.push(out);
+    ft.push(m.ft[fi]);
+    fm.push(m.fm[fi]);
+  }
+  m.v = nv;
+  m.f = faces.filter((_, i) => !drop.has(i));
+  m.ft = ft.filter((_, i) => !drop.has(i));
+  m.fm = fm.filter((_, i) => !drop.has(i));
+  m.compact();
+  m.crease = new Map();
 }
 
 // Give an open surface thickness. Closed shells are returned untouched.
@@ -352,9 +418,10 @@ export function smoothVertices(mesh, faces, strength = 0.5) {
 //
 // This is a single-segment bevel. Put a `subsurf` after it for a rounded edge,
 // which is the usual pipeline (bevel to hold the shape, subdivide to soften).
-export function bevelMesh(mesh, width = 0.1) {
+export function bevelMesh(mesh, width = 0.1, segments = 1) {
   const m = mesh.clone();
   if (!(width > 0)) return m;
+  const SEG = Math.max(1, Math.min(8, Math.round(Number(segments) || 1)));
 
   const edges = mesh.edges();
   for (const [, e] of edges) if (e.faces.length !== 2) return m;
@@ -428,7 +495,87 @@ export function bevelMesh(mesh, width = 0.1) {
     out.addFace(nx * tag[0] + ny * tag[1] + nz * tag[2] < 0 ? loop.slice().reverse() : loop, "bevel", null);
   };
 
-  // One quad per old edge, wound from the directed edge of the first face.
+  // Every edge knows the other end and the two incident faces, so a vertex cap
+  // can walk its fan and find the strip that joins each pair of faces.
+  const vertexEdge = new Map();
+  for (const [key, e] of edges) {
+    const [f0, f1] = e.faces;
+    for (const vi of [e.a, e.b]) {
+      const other = vi === e.a ? e.b : e.a;
+      vertexEdge.set(vi + "|" + f0 + "|" + f1, { key, other });
+      vertexEdge.set(vi + "|" + f1 + "|" + f0, { key, other });
+    }
+  }
+
+  // Chain of vertices from face `fromFace` to `toFace` around one edge end.
+  // With segments == 1 this is just the two inset corners, exactly the old
+  // chamfer. With more, the chain follows the circle tangent to both faces.
+  const arcCache = new Map();
+  const arcAt = (vi, other, key, fromFace, toFace) => {
+    const ck = vi + "|" + key + "|" + fromFace + "|" + toFace;
+    const hit = arcCache.get(ck);
+    if (hit) return hit;
+
+    const fFrom = mesh.f[fromFace];
+    const fTo = mesh.f[toFace];
+    const p0 = positions[fromFace][fFrom.indexOf(vi)];
+    const p1 = positions[toFace][fTo.indexOf(vi)];
+    let arr = null;
+
+    if (SEG > 1) {
+      const n0 = faceNormals[fromFace];
+      const n1 = faceNormals[toFace];
+      const e = v3.norm(v3.sub(mesh.v[other], mesh.v[vi]));
+      // Outward winding: cross(n0,n1) follows the half-edge of fromFace.
+      let forward = false;
+      for (let i = 0; i < fFrom.length; i++) {
+        if (fFrom[i] === vi && fFrom[(i + 1) % fFrom.length] === other) forward = true;
+      }
+      const conv = v3.dot(v3.cross(n0, n1), e) * (forward ? 1 : -1);
+      const nd = v3.sub(n0, n1);
+      const nl2 = v3.dot(nd, nd);
+      if (conv > 1e-6 && nl2 > 1e-9) {
+        // Radius of the circle tangent to both faces at the inset corners.
+        const r = v3.dot(v3.sub(p0, p1), nd) / nl2;
+        if (r > 1e-6 && r < 1e4 * width) {
+          const c = v3.sub(p0, v3.mul(n0, r));
+          const v0 = v3.sub(p0, c);
+          const v1 = v3.sub(p1, c);
+          if (Math.abs(v3.len(v1) - r) <= 1e-3 * r) {
+            const phi = Math.atan2(v3.dot(v3.cross(v0, v1), e), v3.dot(v0, v1));
+            arr = [copyOf(fromFace, vi, p0)];
+            for (let t = 1; t < SEG; t++) {
+              const a = (phi * t) / SEG;
+              const ca = Math.cos(a);
+              const sa = Math.sin(a);
+              const rot = v3.add(
+                v3.add(v3.mul(v0, ca), v3.mul(v3.cross(e, v0), sa)),
+                v3.mul(e, v3.dot(e, v0) * (1 - ca)),
+              );
+              arr.push(out.addVertex(v3.add(c, rot)));
+            }
+            arr.push(copyOf(toFace, vi, p1));
+          }
+        }
+      }
+    }
+
+    if (!arr) {
+      // Concave or degenerate edge: subdivide the straight chamfer instead.
+      arr = [];
+      for (let t = 0; t <= SEG; t++) {
+        if (t === 0) arr.push(copyOf(fromFace, vi, p0));
+        else if (t === SEG) arr.push(copyOf(toFace, vi, p1));
+        else arr.push(out.addVertex(v3.add(p0, v3.mul(v3.sub(p1, p0), t / SEG))));
+      }
+    }
+
+    arcCache.set(ck, arr);
+    arcCache.set(vi + "|" + key + "|" + toFace + "|" + fromFace, arr.slice().reverse());
+    return arr;
+  };
+
+  // One strip per old edge, wound from the directed edge of the first face.
   for (const [key, e] of edges) {
     let a = e.a, b = e.b;
     let f0 = directed.get(a + ":" + b);
@@ -437,17 +584,11 @@ export function bevelMesh(mesh, width = 0.1) {
       f0 = directed.get(a + ":" + b);
     }
     const f1 = directed.get(b + ":" + a);
-    const face0 = mesh.f[f0], face1 = mesh.f[f1];
-    const ia0 = face0.indexOf(a), ib0 = face0.indexOf(b);
-    const ia1 = face1.indexOf(a), ib1 = face1.indexOf(b);
-    const loop = [
-      copyOf(f0, a, positions[f0][ia0]),
-      copyOf(f0, b, positions[f0][ib0]),
-      copyOf(f1, b, positions[f1][ib1]),
-      copyOf(f1, a, positions[f1][ia1]),
-    ];
+    const A = arcAt(a, b, key, f0, f1);
+    const B = arcAt(b, a, key, f0, f1);
     const n0 = faceNormals[f0], n1 = faceNormals[f1];
-    addOriented(loop, [n0[0] + n1[0], n0[1] + n1[1], n0[2] + n1[2]]);
+    const tag = [n0[0] + n1[0], n0[1] + n1[1], n0[2] + n1[2]];
+    for (let i = 0; i < SEG; i++) addOriented([A[i], B[i], B[i + 1], A[i + 1]], tag);
   }
 
   // One cap per old vertex, with its face copies sorted around the normal.
@@ -466,7 +607,7 @@ export function bevelMesh(mesh, width = 0.1) {
       nx += ni[0]; ny += ni[1]; nz += ni[2];
       const ci = mesh.f[fi].indexOf(vi);
       const p = positions[fi][ci];
-      items.push({ idx: copyOf(fi, vi, p), p });
+      items.push({ idx: copyOf(fi, vi, p), p, fi });
     }
     const n = v3.norm([nx, ny, nz]);
     if (v3.len2(n) < 1e-12) continue;
@@ -480,7 +621,22 @@ export function bevelMesh(mesh, width = 0.1) {
       it.angle = Math.atan2(v3.dot(d, a2), v3.dot(d, a1));
     }
     items.sort((x, y) => x.angle - y.angle);
-    addOriented(items.map((it) => it.idx), [n[0], n[1], n[2]]);
+
+    // Walk the sorted fan; each edge contributes its chain of arc vertices, so
+    // the cap closes the ends of every strip exactly (manifold by construction).
+    const boundary = [];
+    for (let i = 0; i < items.length; i++) {
+      const from = items[i];
+      const to = items[(i + 1) % items.length];
+      const link = vertexEdge.get(vi + "|" + from.fi + "|" + to.fi);
+      if (link) {
+        const arr = arcAt(vi, link.other, link.key, from.fi, to.fi);
+        for (let t = 0; t < SEG; t++) boundary.push(arr[t]);
+      } else {
+        boundary.push(from.idx);
+      }
+    }
+    addOriented(boundary, [n[0], n[1], n[2]]);
   }
 
   out.__edgeCache = null;

@@ -1,7 +1,7 @@
 {
   "name": "logic-metals",
   "version": "0.2.0",
-  "description": "A 3D creation suite for machines that think: quad meshes, modifiers, sculpt and rigging, a software renderer, and PCB export, all from a JSON scene.",
+  "description": "A 3D modelling CLI for machines that think: a quad/n-gon mesh kernel with a non-destructive modifier stack, a fast software rasterizer and a CPU path tracer, all driven from a JSON scene.",
   "type": "module",
   "bin": {
     "logic-metals": "./bin/logic-metals.js",
@@ -30,12 +30,8 @@
     "subdivision",
     "renderer",
     "path-tracing",
-    "sculpt",
-    "rigging",
-    "pcb",
-    "gerber",
+    "modifiers",
     "cli",
-    "mcp",
     "agent",
     "llm",
     "blender"

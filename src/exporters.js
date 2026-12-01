@@ -193,7 +193,11 @@ export function exportGLB(scene, outFile) {
     binBuf,
   ]);
   fs.writeFileSync(outFile, glb);
-  return { file: outFile, triangles: json.accessors.length ? json.accessors[2].count / 3 : 0, bytes: glb.length };
+  // Sum every index accessor, not just the first mesh's; the GLB holds one
+  // primitive per object, so accessor[2] alone undercounts a multi-object scene.
+  let triangles = 0;
+  for (const acc of json.accessors) if (acc.type === "SCALAR") triangles += acc.count / 3;
+  return { file: outFile, triangles, objects: scene.objects.length, bytes: glb.length };
 }
 
 const fmt = (x) => (Math.abs(x) < 1e-9 ? "0" : Number(x.toFixed(6)).toString());

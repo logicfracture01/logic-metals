@@ -37,23 +37,26 @@ Implemented and tested in this build:
 | --- | --- |
 | Kernel | n-gon mesh, half-edge adjacency, weld, auto-smooth normals, manifold/orientation checks, signed volume |
 | Primitives | box, cylinder/cone, sphere, torus, plane, tube (swept path), axis option, local offsets |
-| Ops | extrude region, inset, bevel every edge, solidify, mirror, radial/linear array, crease, smooth, delete, boolean (union/subtract/intersect) |
-| Modifiers | mirror, array, solidify, bevel (chamfer), subsurf (Catmull-Clark, creases), crease, smooth |
+| Ops | extrude region, inset, bevel every edge (1–8 segments), solidify, mirror (seam-weld), radial/linear array, crease, smooth, delete, boolean (union/subtract/intersect) |
+| Modifiers | mirror, array, solidify, bevel (chamfer/round, `segments`), subsurf (Catmull-Clark, creases), crease, smooth |
 | Selection | by tag, material, normal, box, plane, boundary, index, random, grow, connected, not/and/or |
 | Materials | Principled-style base/metallic/roughness/coat/emission, **procedural world-space textures** (checker, stripes, gradient, noise, fbm), **toon shading** with steps/highlight/rim |
 | Render | `fast`: z-buffer, 2x SSAA, shadow map, GGX sun + point lights, IBL ambient and metal reflections, analytic ground, ACES tonemap, PNG |
 | Render | `path`: CPU path tracer — GGX + Lambert, BVH, sun/point next-event estimation, environment light, Russian roulette, edge-aware denoise |
 | Scene | nodes, transforms (TRS), cameras (perspective/ortho, look-at), sun/point/area lights, environment softboxes |
-| I/O | OBJ + MTL export/import, binary+ASCII STL export/import, GLB export |
+| I/O | OBJ + MTL export, OBJ import (geometry only — `usemtl`/MTL are ignored), binary+ASCII STL export/import, GLB export |
 | CLI | `new build info select op render turntable watch export run doctor schema` |
 
-Deliberately **not** in this version yet (see the roadmap): sculpt brushes,
-rigging, animation, PCB. `lm build` reports them as skipped rather than
+Deliberately **not** in this version yet (see the roadmap): sculpt/dyntopo,
+rigging and skinning, animation, PCB/Gerber, GLB import, FBX, UV unwrap and
+image/normal/roughness texture maps, instancing, `lm mcp`, `lm diff` and
+plugins. `lm build` reports unknown node types as skipped rather than
 pretending.
 
-A `bevel` is a single-segment chamfer (the classic bevel-then-subdivide
-workflow). It needs a closed shell; an open surface is left untouched with a
-warning instead of being torn apart.
+A `bevel` is a chamfer by default (the classic bevel-then-subdivide workflow);
+pass `segments` (op: `--segments N`, modifier: `"segments": N`, 1–8) to round
+the edge in place. It needs a closed shell; an open surface is left untouched
+with a warning instead of being torn apart.
 
 Booleans are BSP-based and operate in world space on two evaluated nodes:
 
@@ -67,6 +70,16 @@ welded and T-junction stitched, which keeps them manifold for box/cylinder
 cuts; very dense or coplanar inputs can still need cleanup. Prefer a few
 hundred to a few thousand triangles per operand — cutting the 6k-triangle tire
 takes ~12 s on this phone.
+
+`lm op mirror` reflects a mesh across an axis plane through the origin and welds
+only the vertices that sit on that plane, so a half-model touching the plane
+becomes one closed shell while two disjoint copies stay separate. If the source
+*crosses* the plane the copies would overlap; the op keeps both shells intact and
+warns instead of welding them into a non-manifold mess. Build symmetric parts from
+a half on one side, or pass `--no-merge` to skip the seam weld on purpose.
+
+`--out` always writes a mesh file (the suffix becomes `.obj`). To bake a result
+back into the scene instead, use `--save`.
 
 Two engines render the same scene. `fast` is the modelling viewport: ~1 µs per
 pixel and 8 s for the 900 px wheel. `path` is for the final look: physically
@@ -159,7 +172,7 @@ Full reference: [docs/FORMAT.md](docs/FORMAT.md). Modelling recipes and pitfalls
 | `lm info <scene>` | Objects, verts/faces/tris, bounds, materials, cameras |
 | `lm build <scene>` | Evaluate the stack, check watertightness, volume, issues (exit 2 on broken geometry) |
 | `lm select <scene> --node id --where '<selector>'` | Inspect what a selector hits before you use it |
-| `lm op <op> <scene> --node id [--where ...] [--out f.obj \| --save]` | One modeling operation; `--save` bakes it into `assets/` and rewrites the JSON |
+| `lm op <op> <scene> --node id [--where ...] [--out f.obj \| --save]` | One modeling operation; `--out` writes a mesh file (`.obj`), `--save` bakes into `assets/` and rewrites the scene JSON |
 | `lm render <scene> [-s 900] [--samples 2] [-o f.png] [--threads N]` | Fast render |
 | `lm render <scene> --engine path [--spp 24] [--bounces 5]` | CPU path tracer |
 | `lm turntable <scene> [--frames 48]` | Orbit render → mp4 via ffmpeg |
@@ -247,7 +260,7 @@ Details and risks: [PLAN.md](PLAN.md).
 npm test
 ```
 
-29 tests cover primitive volumes against analytic formulas, manifold checks,
+52 tests cover primitive volumes against analytic formulas, manifold checks,
 extrude/inset/solidify/mirror/array, Catmull-Clark with creases, selectors,
 STL/OBJ round-trips, GLB container validity, scene evaluation and the renderer.
 

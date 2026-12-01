@@ -235,7 +235,10 @@ Boolean (ngon BSP + cleanup), array/displace/lattice/weighted-normal, curve
 objects + text, full procedural node graph, image textures, HDR environment,
 path tracer + denoiser, studio lighting rigs, decals via projection, panel
 gaps, bevel/crease workflow, `lm anim-render`. Demo: car body panel with a
-studio hero shot.
+studio hero shot. *Shipped so far:* the CPU path tracer + denoiser, procedural
+textures, toon shading, single-segment bevel, and n-gon booleans (union,
+subtract, intersect) with T-junction stitching. *Still open:* multi-segment
+bevel, curve/text objects, image textures, HDR env, decals, `lm anim-render`.
 
 **v0.3 — characters.**
 Sculpt brushes + dyntopo + multires deltas, curves for hair, armature + auto

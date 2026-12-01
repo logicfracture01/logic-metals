@@ -78,6 +78,34 @@ test("GLB export writes a valid container", () => {
   assert.ok(r.triangles === 12);
 });
 
+test("GLB multi-object export reports the total triangle count", () => {
+  const dir = tmp();
+  const scene = buildScene({
+    version: "logic-metals/scene/1",
+    name: "multi",
+    materials: [{ id: "m", base: "#888888" }],
+    nodes: [
+      { id: "a", type: "mesh", material: "m", base: { type: "box", size: [2, 2, 2] } },
+      { id: "b", type: "mesh", material: "m", base: { type: "box", size: [2, 2, 2] }, transform: { location: [5, 0, 0] } },
+      { id: "c", type: "mesh", material: "m", base: { type: "box", size: [2, 2, 2] }, transform: { location: [0, 5, 0] } },
+    ],
+  });
+  const file = path.join(dir, "multi.glb");
+  const r = exportGLB(scene, file);
+  assert.equal(r.objects, 3);
+  assert.equal(r.triangles, 36, "12 triangles per box, summed over all meshes");
+
+  // Parse the container and sum the index accessors ourselves.
+  const buf = fs.readFileSync(file);
+  const jsonLen = buf.readUInt32LE(12);
+  const gltf = JSON.parse(buf.toString("utf8", 20, 20 + jsonLen));
+  assert.equal(gltf.meshes.length, 3);
+  const total = gltf.accessors
+    .filter((a) => a.type === "SCALAR")
+    .reduce((n, a) => n + a.count / 3, 0);
+  assert.equal(total, 36);
+});
+
 test("importing an unknown format fails clearly", () => {
   assert.throws(() => importMesh("/tmp/x.fbx"), /unsupported mesh format/);
 });
