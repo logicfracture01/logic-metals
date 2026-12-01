@@ -5,3 +5,4 @@ node_modules/
 *.hdr
 *.tmp
 .DS_Store
+PROGRESS.md
