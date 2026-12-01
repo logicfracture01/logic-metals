@@ -326,19 +326,31 @@ async function cmdRender(scene, file, o) {
   width = width ?? scene.render.size[0];
   height = height ?? scene.render.size[1];
   const samples = Number(o.samples ?? scene.render.samples);
+  const engine = o.engine ?? (o.path ? "path" : scene.render.engine);
+  const spp = Number(o.spp ?? scene.render.spp);
+  const bounces = Number(o.bounces ?? scene.render.bounces);
+  const denoise = o["no-denoise"] ? false : undefined;
   const camera = o.camera ? scene.cameras.find((c) => c.id === o.camera) : scene.cameras[0];
   if (o.camera && !camera) throw new Error(`no camera "${o.camera}" (have: ${scene.cameras.map((c) => c.id).join(", ")})`);
   const out = o.out ?? file.replace(/\.json$/i, ".png");
   const exposure = o.exposure ? Number(o.exposure) : undefined;
-  const stats = await renderToFile(scene, out, { width, height, samples, camera, exposure, threads: o.threads === "auto" ? "auto" : o.threads ? Number(o.threads) : undefined });
+  const stats = await renderToFile(scene, out, {
+    width, height, samples, engine, spp, bounces, denoise, camera, exposure,
+    threads: o.threads === "auto" ? "auto" : o.threads ? Number(o.threads) : undefined,
+  });
   if (o.json) {
     console.log(JSON.stringify({ ...stats, file: out, warnings: scene.warnings }, null, 2));
   } else {
     const p = stats.phases;
-    console.log(`\n  rendered ${width}x${height} (${samples}x SS) · ${stats.triangles.toLocaleString()} tris · ${secs(stats.ms)}`);
+    const label = stats.engine === "path" ? `${stats.spp} spp` : `${samples}x SS`;
+    console.log(`\n  rendered ${width}x${height} (${label}) · ${stats.triangles.toLocaleString()} tris · ${secs(stats.ms)}`);
     console.log(`  ${path.resolve(out)}`);
     if (!o.quiet) {
-      console.log(`  geometry ${p.geometry}ms · shadow ${p.shadow}ms · raster ${p.raster}ms · resolve ${p.resolve}ms · ${stats.threads} thread${stats.threads === 1 ? "" : "s"}\n`);
+      if (stats.engine === "path") {
+        console.log(`  geometry ${p.geometry}ms · bvh ${p.bvh}ms · trace ${p.trace}ms · denoise ${p.denoise}ms · resolve ${p.resolve}ms\n`);
+      } else {
+        console.log(`  geometry ${p.geometry}ms · shadow ${p.shadow}ms · raster ${p.raster}ms · resolve ${p.resolve}ms · ${stats.threads} thread${stats.threads === 1 ? "" : "s"}\n`);
+      }
     } else {
       console.log("");
     }
@@ -605,6 +617,7 @@ function help() {
     lm select <scene.json> --node id --where '<selector>'
     lm op <op> <scene.json> --node id [--where ...] [--out file.obj|--save]
     lm render <scene.json> [-o out.png] [-s 900] [--samples 2] [--camera id]
+                            [--engine fast|path] [--spp 24] [--bounces 5] [--no-denoise]
     lm turntable <scene.json> [--frames 48] [--out spin.mp4]
     lm watch <scene.json> [--render] [--size 640] [--samples 1]
     lm export <scene.json> --format obj|stl|glb [-o file]

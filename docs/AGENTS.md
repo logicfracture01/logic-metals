@@ -11,7 +11,8 @@ lm build scene.json                 # does it evaluate? is it watertight?
 lm select scene.json --node id --where '{"tag":"top"}'   # what will my op hit?
 lm op extrude scene.json --node id --where '...' --distance 4 --save
 lm build scene.json
-lm render scene.json -s 640 --samples 1 -o /tmp/check.png
+lm render scene.json -s 640 --samples 1 -o check.png
+lm render scene.json -s 384 --engine path --spp 16 -o still.png  # final look
 ```
 
 `--json` on any command gives machine-readable output. Exit code 2 from
@@ -65,22 +66,24 @@ Build in local space around the origin, then give every node the same
 
 **Character bust (v0.1 approximation).**
 `sphere` → `subsurf` 2 → `smooth` selected regions → separate nodes for hair and
-eyes. Sculpt brushes, rigs and toon shading are v0.3; do not promise them yet.
-Use `material: { "type": "toon" }` in the file now, but the v0.1 renderer shades
-it as principled.
+eyes. Sculpt brushes and rigs are v0.3; do not promise them yet.
+`material: { "type": "toon", "steps": 3 }` now gets banded sun light, a hard
+highlight and a rim in the `fast` engine; the `path` engine shades it physically.
 
 **Product shot.**
 Three-light studio: one shadow-casting sun, one cool fill, environment softboxes
 as strip lights (they are what make metal read as metal). Matte ground, exposure
 1.0–1.2, 900 px at 2× SS.
 
-## What v0.1 cannot do
+## What this version cannot do
 
 No booleans, multi-segment bevel, UV unwrapping, image textures, transparency,
-path tracing, sculpting, rigging, animation, physics, PCB, GLB import, or FBX.
-If a task needs one of those, say so and use the closest primitive-based
-approximation, or split the shape into separate objects that overlap instead of
-subtracting.
+sculpting, rigging, animation, physics, PCB, GLB import, or FBX. If a task needs
+one of those, say so and use the closest primitive-based approximation, or split
+the shape into separate objects that overlap instead of subtracting.
+
+The path tracer is for stills: 320–480 px is comfortable, 900 px takes minutes.
+Use `fast` while modelling.
 
 ## Extending the code
 
@@ -90,5 +93,6 @@ subtracting.
   (or `{mesh, faces}`), and reset `mesh.__edgeCache = null`.
 - Modifiers: `src/modifiers.js`, add a case to the switch.
 - Selectors: `src/select.js`, extend `selectFaces`.
-- Renderer: `src/render.js`; materials in `src/scene.js` via `materialFrom`.
+- Renderers: `src/raster.js` (fast), `src/pathtrace.js` + `src/bvh.js` (path);
+  both share `src/geometry.js`. Materials live in `src/scene.js`.
 - Every new behavior needs a test in `test/` (`npm test`).

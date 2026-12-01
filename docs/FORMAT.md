@@ -212,15 +212,30 @@ is printed.
 }
 ```
 
-- `samples` is supersampling: 2 means 4 samples per output pixel.
+- `samples` is supersampling for the `fast` engine: 2 means 4 samples per
+  output pixel. The `path` engine ignores it (it jitters every sample instead).
 - `env.softboxes[].size` is the angular width in radians (Gaussian falloff);
   `dir` need not be normalised. These are what produce metal streaks.
 - `ground: false` disables the analytic floor.
 - `fog` fades surfaces toward the environment with distance.
-- `engine: "path"` is reserved for v0.2; it currently falls back to `fast`.
+- `engine`: `fast` (default) or `path`.
+- `spp` — samples per pixel for `path`, default 24. This is the quality knob:
+  noise falls as `1/sqrt(spp)`.
+- `bounces` — maximum path length for `path`, default 5. 2–3 is enough for
+  previews; 6+ only matters for interiors.
+- `denoise` — default `true`; an edge-aware 3×3 filter guided by the first-hit
+  depth and normal. Turn it off with `--no-denoise` to see raw noise.
+- `seed` — default 1. The same seed reproduces a frame exactly.
+
+The `path` engine is a physically based CPU path tracer: GGX + Lambert, sun and
+point next-event estimation, environment lighting, Russian roulette and a
+denoiser. It is 20–50× slower than `fast` on a phone, so use it for stills at
+320–480 px, not for turnarounds. It renders toon materials with the same
+physically based model (the step quantisation is a `fast`-engine stylisation).
 
 Overrides on the CLI: `-s/--size`, `--samples`, `--exposure`, `--camera`, `-o/--out`,
-`--threads N` (band rendering on worker threads; 1 is the default).
+`--engine fast|path`, `--spp N`, `--bounces N`, `--no-denoise`, and `--threads N`
+(band rendering on worker threads; 1 is the default, `fast` only).
 
 ---
 

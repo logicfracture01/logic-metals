@@ -42,17 +42,26 @@ Implemented and tested in this build:
 | Selection | by tag, material, normal, box, plane, boundary, index, random, grow, connected, not/and/or |
 | Materials | Principled-style base/metallic/roughness/coat/emission, **procedural world-space textures** (checker, stripes, gradient, noise, fbm), **toon shading** with steps/highlight/rim |
 | Render | `fast`: z-buffer, 2x SSAA, shadow map, GGX sun + point lights, IBL ambient and metal reflections, analytic ground, ACES tonemap, PNG |
+| Render | `path`: CPU path tracer — GGX + Lambert, BVH, sun/point next-event estimation, environment light, Russian roulette, edge-aware denoise |
 | Scene | nodes, transforms (TRS), cameras (perspective/ortho, look-at), sun/point/area lights, environment softboxes |
 | I/O | OBJ + MTL export/import, binary+ASCII STL export/import, GLB export |
 | CLI | `new build info select op render turntable watch export run doctor schema` |
 
-Deliberately **not** in v0.1 (see the roadmap): booleans, sculpt brushes,
-rigging, animation, path tracing, PCB. `lm build` reports them as skipped rather
-than pretending.
+Deliberately **not** in this version yet (see the roadmap): booleans, sculpt
+brushes, rigging, animation, PCB. `lm build` reports them as skipped rather than
+pretending.
 
 A `bevel` is a single-segment chamfer (the classic bevel-then-subdivide
 workflow). It needs a closed shell; an open surface is left untouched with a
 warning instead of being torn apart.
+
+Two engines render the same scene. `fast` is the modelling viewport: ~1 µs per
+pixel and 8 s for the 900 px wheel. `path` is for the final look: physically
+based, 20–50× slower, so run it at 320–480 px.
+
+```sh
+lm render examples/wheel/scene.json --engine path -s 384 --spp 16 -o still.png
+```
 
 ## Install
 
@@ -139,6 +148,7 @@ Full reference: [docs/FORMAT.md](docs/FORMAT.md). Modelling recipes and pitfalls
 | `lm select <scene> --node id --where '<selector>'` | Inspect what a selector hits before you use it |
 | `lm op <op> <scene> --node id [--where ...] [--out f.obj \| --save]` | One modeling operation; `--save` bakes it into `assets/` and rewrites the JSON |
 | `lm render <scene> [-s 900] [--samples 2] [-o f.png] [--threads N]` | Fast render |
+| `lm render <scene> --engine path [--spp 24] [--bounces 5]` | CPU path tracer |
 | `lm turntable <scene> [--frames 48]` | Orbit render → mp4 via ffmpeg |
 | `lm watch <scene> [--render]` | Rebuild (and repaint a preview) whenever the scene or an asset changes |
 | `lm export <scene> --format obj\|stl\|glb` | Export (OBJ also writes the MTL) |
@@ -197,11 +207,17 @@ the shadow map are cached across `turntable` frames, which are camera-only.
 Worker threads are opt-in (`--threads N`) because this phone gives background
 threads a fraction of the CPU and worker isolates take ~1 s to start.
 
+The path tracer builds a median-split BVH (~0.2 s for the wheel) and costs
+roughly 15 µs per camera path here: 320×320 at 12 spp is ~20 s, 480×480 at 24 spp
+is ~2 min. It allocates only typed arrays, so a 14k-triangle scene stays far
+below the 200 MB ceiling.
+
 ## Roadmap
 
 - **v0.2** hard surface + shading: n-gon booleans, multi-segment bevel, curve
-  objects and text, procedural textures, image textures, HDR studio env, CPU
-  path tracer with denoise, decals, `lm anim-render`.
+  objects and text, image textures, HDR studio env, decals, `lm anim-render`.
+  Shipped early from this list: procedural textures, toon shading, the CPU path
+  tracer and its denoiser.
 - **v0.3** characters: sculpt brushes + dyntopo, hair curves, armature, auto and
   painted skin weights, FK/IK, shape keys, toon shading with outlines.
 - **v0.4** animation + interchange: keyframes and easing, expression drivers, NLA,
