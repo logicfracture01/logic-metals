@@ -1,0 +1,1438 @@
+{
+  "version": "logic-metals/scene/1",
+  "name": "aventador",
+  "materials": [
+    {
+      "id": "paint",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "glass",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "carbon",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "rubber",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "rim",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "chrome",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "brake",
+      "base": "#c0c6cc",
+      "metallic": 0,
+      "roughness": 0.8,
+      "coat": 0,
+      "emission": "#000000",
+      "emissionStrength": 0
+    },
+    {
+      "id": "light-red",
+      "base": "#c0c6cc",
+      "emission": "#000000",
+      "emissionStrength": 0,
+      "roughness": 0.8,
+      "metallic": 0,
+      "coat": 0
+    },
+    {
+      "id": "light-white",
+      "base": "#c0c6cc",
+      "emission": "#000000",
+      "emissionStrength": 0,
+      "roughness": 0.8,
+      "metallic": 0,
+      "coat": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "body",
+      "type": "mesh",
+      "material": "paint",
+      "base": {
+        "type": "file",
+        "src": "assets/aventador-body.obj"
+      }
+    },
+    {
+      "id": "cabin",
+      "type": "mesh",
+      "material": "glass",
+      "base": {
+        "type": "file",
+        "src": "assets/aventador-cabin.obj"
+      }
+    },
+    {
+      "id": "splitter",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          1860,
+          34,
+          420
+        ]
+      },
+      "transform": {
+        "location": [
+          0,
+          300,
+          2210
+        ]
+      }
+    },
+    {
+      "id": "canard-l",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          150,
+          40,
+          300
+        ]
+      },
+      "transform": {
+        "location": [
+          -900,
+          360,
+          2230
+        ],
+        "rotation": [
+          0,
+          -8,
+          0
+        ]
+      }
+    },
+    {
+      "id": "canard-r",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          150,
+          40,
+          300
+        ]
+      },
+      "transform": {
+        "location": [
+          900,
+          360,
+          2230
+        ],
+        "rotation": [
+          0,
+          8,
+          0
+        ]
+      }
+    },
+    {
+      "id": "skirt-l",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          70,
+          120,
+          2200
+        ]
+      },
+      "transform": {
+        "location": [
+          -1000,
+          300,
+          0
+        ]
+      }
+    },
+    {
+      "id": "skirt-r",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          70,
+          120,
+          2200
+        ]
+      },
+      "transform": {
+        "location": [
+          1000,
+          300,
+          0
+        ]
+      }
+    },
+    {
+      "id": "diffuser",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          1700,
+          60,
+          520
+        ]
+      },
+      "transform": {
+        "location": [
+          0,
+          330,
+          -2260
+        ]
+      }
+    },
+    {
+      "id": "wing",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          1500,
+          50,
+          320
+        ]
+      },
+      "transform": {
+        "location": [
+          0,
+          1120,
+          -2180
+        ],
+        "rotation": [
+          -6,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "wing-post-l",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          40,
+          240,
+          60
+        ]
+      },
+      "transform": {
+        "location": [
+          -560,
+          1000,
+          -2190
+        ]
+      }
+    },
+    {
+      "id": "wing-post-r",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          40,
+          240,
+          60
+        ]
+      },
+      "transform": {
+        "location": [
+          560,
+          1000,
+          -2190
+        ]
+      }
+    },
+    {
+      "id": "diffuser-fin-l",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          26,
+          200,
+          460
+        ]
+      },
+      "transform": {
+        "location": [
+          -420,
+          430,
+          -2270
+        ]
+      }
+    },
+    {
+      "id": "exhaust-l",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 62,
+        "depth": 120,
+        "segments": 24,
+        "axis": "z"
+      },
+      "transform": {
+        "location": [
+          -200,
+          560,
+          -2330
+        ]
+      }
+    },
+    {
+      "id": "diffuser-fin-r",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          26,
+          200,
+          460
+        ]
+      },
+      "transform": {
+        "location": [
+          420,
+          430,
+          -2270
+        ]
+      }
+    },
+    {
+      "id": "exhaust-r",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 62,
+        "depth": 120,
+        "segments": 24,
+        "axis": "z"
+      },
+      "transform": {
+        "location": [
+          200,
+          560,
+          -2330
+        ]
+      }
+    },
+    {
+      "id": "headlight-l",
+      "type": "mesh",
+      "material": "light-white",
+      "base": {
+        "type": "box",
+        "size": [
+          250,
+          70,
+          120
+        ]
+      },
+      "transform": {
+        "location": [
+          -720,
+          690,
+          2230
+        ],
+        "rotation": [
+          0,
+          0,
+          12
+        ]
+      }
+    },
+    {
+      "id": "taillight-l",
+      "type": "mesh",
+      "material": "light-red",
+      "base": {
+        "type": "box",
+        "size": [
+          300,
+          60,
+          40
+        ]
+      },
+      "transform": {
+        "location": [
+          -620,
+          820,
+          -2380
+        ]
+      }
+    },
+    {
+      "id": "mirror-l",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          120,
+          60,
+          200
+        ]
+      },
+      "transform": {
+        "location": [
+          -690,
+          900,
+          420
+        ],
+        "rotation": [
+          0,
+          -12,
+          0
+        ]
+      }
+    },
+    {
+      "id": "intake-l",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          40,
+          180,
+          520
+        ]
+      },
+      "transform": {
+        "location": [
+          -1010,
+          600,
+          -620
+        ],
+        "rotation": [
+          0,
+          -6,
+          0
+        ]
+      }
+    },
+    {
+      "id": "headlight-r",
+      "type": "mesh",
+      "material": "light-white",
+      "base": {
+        "type": "box",
+        "size": [
+          250,
+          70,
+          120
+        ]
+      },
+      "transform": {
+        "location": [
+          720,
+          690,
+          2230
+        ],
+        "rotation": [
+          0,
+          0,
+          -12
+        ]
+      }
+    },
+    {
+      "id": "taillight-r",
+      "type": "mesh",
+      "material": "light-red",
+      "base": {
+        "type": "box",
+        "size": [
+          300,
+          60,
+          40
+        ]
+      },
+      "transform": {
+        "location": [
+          620,
+          820,
+          -2380
+        ]
+      }
+    },
+    {
+      "id": "mirror-r",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          120,
+          60,
+          200
+        ]
+      },
+      "transform": {
+        "location": [
+          690,
+          900,
+          420
+        ],
+        "rotation": [
+          0,
+          12,
+          0
+        ]
+      }
+    },
+    {
+      "id": "intake-r",
+      "type": "mesh",
+      "material": "carbon",
+      "base": {
+        "type": "box",
+        "size": [
+          40,
+          180,
+          520
+        ]
+      },
+      "transform": {
+        "location": [
+          1010,
+          600,
+          -620
+        ],
+        "rotation": [
+          0,
+          6,
+          0
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-tire",
+      "type": "mesh",
+      "material": "rubber",
+      "base": {
+        "type": "cylinder",
+        "radius": 345,
+        "depth": 255,
+        "segments": 64,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-lip-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 248,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          -123.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-hub-in",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 78,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          -129.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-spokes-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          176.8,
+          57.2
+        ],
+        "translate": [
+          -125.5,
+          171.60000000000002,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-lip-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 248,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          123.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-hub-out",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 78,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          129.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-spokes-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          176.8,
+          57.2
+        ],
+        "translate": [
+          125.5,
+          171.60000000000002,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fl-disc",
+      "type": "mesh",
+      "material": "brake",
+      "base": {
+        "type": "cylinder",
+        "radius": 213.2,
+        "depth": 26,
+        "segments": 40,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          -830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-tire",
+      "type": "mesh",
+      "material": "rubber",
+      "base": {
+        "type": "cylinder",
+        "radius": 345,
+        "depth": 255,
+        "segments": 64,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-lip-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 248,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          -123.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-hub-in",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 78,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          -129.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-spokes-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          176.8,
+          57.2
+        ],
+        "translate": [
+          -125.5,
+          171.60000000000002,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-lip-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 248,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          123.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-hub-out",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 78,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          129.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-spokes-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          176.8,
+          57.2
+        ],
+        "translate": [
+          125.5,
+          171.60000000000002,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-fr-disc",
+      "type": "mesh",
+      "material": "brake",
+      "base": {
+        "type": "cylinder",
+        "radius": 213.2,
+        "depth": 26,
+        "segments": 40,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          830,
+          345,
+          1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-tire",
+      "type": "mesh",
+      "material": "rubber",
+      "base": {
+        "type": "cylinder",
+        "radius": 355,
+        "depth": 355,
+        "segments": 64,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-lip-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 260,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          -173.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-hub-in",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 81.6,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          -179.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-spokes-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          184.95999999999998,
+          59.84
+        ],
+        "translate": [
+          -175.5,
+          179.51999999999998,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-lip-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 260,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          173.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-hub-out",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 81.6,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          179.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-spokes-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          184.95999999999998,
+          59.84
+        ],
+        "translate": [
+          175.5,
+          179.51999999999998,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rl-disc",
+      "type": "mesh",
+      "material": "brake",
+      "base": {
+        "type": "cylinder",
+        "radius": 223.04,
+        "depth": 26,
+        "segments": 40,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          -830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-tire",
+      "type": "mesh",
+      "material": "rubber",
+      "base": {
+        "type": "cylinder",
+        "radius": 355,
+        "depth": 355,
+        "segments": 64,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-lip-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 260,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          -173.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-hub-in",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 81.6,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          -179.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-spokes-in",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          184.95999999999998,
+          59.84
+        ],
+        "translate": [
+          -175.5,
+          179.51999999999998,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-lip-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "torus",
+        "major": 260,
+        "minor": 14,
+        "segments": 64,
+        "sides": 12,
+        "axis": "x",
+        "translate": [
+          173.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-hub-out",
+      "type": "mesh",
+      "material": "chrome",
+      "base": {
+        "type": "cylinder",
+        "radius": 81.6,
+        "depth": 26,
+        "segments": 32,
+        "axis": "x",
+        "translate": [
+          179.5,
+          0,
+          0
+        ]
+      },
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-spokes-out",
+      "type": "mesh",
+      "material": "rim",
+      "base": {
+        "type": "box",
+        "size": [
+          24,
+          184.95999999999998,
+          59.84
+        ],
+        "translate": [
+          175.5,
+          179.51999999999998,
+          0
+        ]
+      },
+      "modifiers": [
+        {
+          "type": "array",
+          "count": 5,
+          "angle": 72,
+          "axis": "x"
+        }
+      ],
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "wheel-rr-disc",
+      "type": "mesh",
+      "material": "brake",
+      "base": {
+        "type": "cylinder",
+        "radius": 223.04,
+        "depth": 26,
+        "segments": 40,
+        "axis": "x"
+      },
+      "transform": {
+        "location": [
+          830,
+          355,
+          -1350
+        ]
+      }
+    },
+    {
+      "id": "cam",
+      "type": "camera",
+      "lens": 50,
+      "at": [
+        0,
+        700,
+        -16000
+      ],
+      "look": [
+        0,
+        700,
+        0
+      ],
+      "ortho": 1500,
+      "w": 110,
+      "h": 80,
+      "near": 1,
+      "far": 40000
+    },
+    {
+      "id": "flat",
+      "type": "light",
+      "kind": "sun",
+      "direction": [
+        0.25,
+        -0.9,
+        0.15
+      ],
+      "intensity": 2.2
+    },
+    {
+      "id": "side",
+      "type": "light",
+      "kind": "sun",
+      "direction": [
+        0.6,
+        -0.3,
+        0.2
+      ],
+      "intensity": 1.1
+    }
+  ],
+  "render": {
+    "engine": "fast",
+    "size": [
+      1280,
+      720
+    ],
+    "samples": 1,
+    "exposure": 1,
+    "env": {
+      "top": "#000000",
+      "horizon": "#000000",
+      "bottom": "#000000",
+      "strength": 0,
+      "softboxes": []
+    },
+    "ground": false,
+    "fog": 0
+  }
+}
